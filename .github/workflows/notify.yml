@@ -2,7 +2,7 @@ name: Segel Alon due-date notifications
 
 on:
   schedule:
-    - cron: '30 5 * * *'
+    - cron: '17 4 * * *'
   workflow_dispatch:
     inputs:
       test_email:
