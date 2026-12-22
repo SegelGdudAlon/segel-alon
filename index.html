@@ -3260,6 +3260,120 @@ async function saveDerivWeeks(weeks, meta, force){
     lastModifiedBy: meta.by || '', syncedAt: Date.now(), syncedBy: S.me.id, weeks });
   return changed;
 }
+/* ---------- ייבוא סימונים מאתר הנגזרות הקודם (xlsx) ----------
+   הקובץ מהאתר הקודם: גיליון "משימות" (שורה לכל משימה, עמודה "צוות N" = האם המפק״ץ סימן),
+   "צוותים" (מספר צוות → שם ופלוגה), "משימות אישיות" (משימות שמפק״צים הוסיפו בעצמם — אין להן מקבילה כאן).
+   כל משימה מותאמת למשימה באתר לפי שבוע + טקסט; כל צוות מותאם לאיש סגל. רק מוסיף סימוני ״בוצע״ — לא מוחק. */
+const oldNk = s => normQ(s).replace(/\([^)]*\)/g,'').replace(/[^\p{L}\p{N}]/gu,'');
+const oldCo = s => String(s || '').replace(/[׳'״"\s]/g,'');
+function oldParseTs(v){
+  if(v instanceof Date) return v.getTime();
+  const m = String(v || '').match(/(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?(?:\s+(\d{1,2}):(\d{2}))?/); if(!m) return null;
+  const now = new Date(); let y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : now.getFullYear();
+  let d = new Date(y, +m[2]-1, +m[1], +(m[4]||12), +(m[5]||0));
+  if(!m[3] && d.getTime() > now.getTime() + 864e5) d = new Date(y-1, +m[2]-1, +m[1], +(m[4]||12), +(m[5]||0));
+  return d.getTime();
+}
+function derivImportOldPicker(){
+  const inpEl = h('input',{type:'file', accept:'.xlsx,.xls', hidden:true});
+  inpEl.addEventListener('change', async () => {
+    const f = inpEl.files && inpEl.files[0]; inpEl.value = ''; if(!f) return;
+    try {
+      const X = await loadXLSX();
+      const wb = X.read(new Uint8Array(await f.arrayBuffer()), { type:'array', cellDates:true });
+      const rowsOf = n => wb.Sheets[n] ? X.utils.sheet_to_json(wb.Sheets[n], { header:1, defval:null, raw:true }) : null;
+      const T = rowsOf('משימות'), TM = rowsOf('צוותים'), P = rowsOf('משימות אישיות');
+      if(!T || !TM) throw { heb:'זה לא הקובץ מהאתר הקודם — חסרים בו הגיליונות ״משימות״ ו״צוותים״.' };
+      derivImportOldModal(T, TM, P);
+    } catch(e){ console.warn(e); toast(errMsg(e),'err'); }
+  });
+  return inpEl;
+}
+function derivImportOldModal(T, TM, P){
+  const hdr = T[0].map(x => String(x || '').trim());
+  const col = name => hdr.indexOf(name);
+  const cId = col('מזהה'), cW = col('שבוע'), cDay = col('יום'), cCat = col('סוג'), cTxt = col('משימה');
+  const teamCols = hdr.map((x, i) => { const m = x.match(/^צוות\s*(\d+)$/); return m ? { n:+m[1], i, u: hdr.indexOf('עודכן ' + m[1]) } : null; }).filter(Boolean);
+  const teams = TM.slice(1).filter(r => r && r[0] != null && String(r[0]).trim() !== '' && !isNaN(+r[0])).map(r => ({ n:+r[0], name:String(r[1]||'').trim(), company:oldCo(r[2]) }));
+  const rows = T.slice(1).filter(r => r && r[cId]);
+  // התאמת משימות
+  const weeks = derivWeeks();
+  const matched = [], unmatched = [];
+  rows.forEach(r => {
+    const n = Math.round(+r[cW]); const w = weeks.find(x => x.n === n);
+    const k = oldNk(r[cTxt]);
+    if(!w || !k){ unmatched.push(r); return; }
+    const base = derivWeekItems(w);
+    let c = base.filter(i => oldNk(i.text) === k);
+    if(!c.length) c = base.filter(i => { const a = oldNk(i.text); return a && (a.includes(k) || k.includes(a)); });
+    if(c.length > 1){ const c2 = c.filter(i => normQ(i.cat) === normQ(r[cCat])); if(c2.length) c = c2; }
+    if(c.length > 1){ const dd = String(r[cDay]||''); const c3 = c.filter(i => i.days.some(d => dd.includes(d))); if(c3.length) c = c3; }
+    if(!c.length){ unmatched.push(r); return; }
+    matched.push({ r, w, key:c[0].key });
+  });
+  const marksOf = t => matched.filter(x => x.r[t.i] === true || String(x.r[t.i]).toUpperCase() === 'TRUE').length;
+  // התאמת צוותים לאנשי סגל
+  const mems = allMembers().filter(m => m.id && m.name);
+  const guess = t => {
+    const inCo = mems.filter(m => oldCo(m.company) === t.company);
+    const nm = t.name.replace(/\(.*?\)/g,'').trim(); if(!nm) return '';
+    const hit = list => list.filter(m => { const a = m.name.trim(); return a === nm || a.split(/\s+/)[0] === nm || a.startsWith(nm + ' '); });
+    let c = hit(inCo.filter(m => m.position === 'מפק״ץ')); if(c.length === 1) return c[0].id;
+    c = hit(inCo); if(c.length === 1) return c[0].id;
+    return '';
+  };
+  const map = {};
+  const opts = t => { const inCo = mems.filter(m => oldCo(m.company) === t.company), rest = mems.filter(m => oldCo(m.company) !== t.company);
+    return [{ value:'', label:'— לא לייבא —' }, ...[...inCo, ...rest].map(m => ({ value:m.id, label:`${m.name}${m.position ? ' · ' + m.position : ''}${m.company ? ' · ' + m.company : ''}` }))]; };
+  const teamRows = teams.map(t => { const tc = teamCols.find(x => x.n === t.n); const cnt = tc ? marksOf(tc) : 0; map[t.n] = guess(t);
+    const s = sel(opts(t), map[t.n], { onchange:e => { map[t.n] = e.target.value; } });
+    return h('tr',null, h('td',null, `צוות ${t.n}`), h('td',null, h('b',null, t.name)), h('td',null, t.company || '—'), h('td',{class:'num'}, cnt), h('td',null, s)); });
+  const pers = P ? P.slice(1).filter(r => r && r[0]).length : 0;
+  const body = h('div',{class:'form'},
+    h('p',null, `נמצאו ${rows.length} משימות ב-${teams.length} צוותים. `, h('b',null, `${matched.length} הותאמו`), ` למשימות באתר` + (unmatched.length ? `, ${unmatched.length} לא נמצאו.` : '.')),
+    h('p',{class:'small muted'}, 'בדקו שכל צוות מותאם לאיש הסגל הנכון. משימות פלוגתיות (כמו "(מפק״צ הדרכה)") יסומנו לפלוגה אם אחד הצוותים בה סימן. הייבוא רק מוסיף סימוני ״בוצע״ ולא מבטל סימונים שכבר נעשו באתר.'),
+    h('div',{class:'tbl-wrap',style:{maxHeight:'46vh'}}, h('table',{class:'tbl'},
+      h('thead',null, h('tr',null, ['','שם באתר הקודם','פלוגה','סימונים','איש הסגל כאן'].map(x => h('th',null,x)))), h('tbody',null, teamRows))),
+    unmatched.length ? h('details',null, h('summary',{class:'small',style:{cursor:'pointer'}}, `משימות שלא נמצאו באתר (${unmatched.length}) — לא ייובאו`),
+      h('ul',{class:'small'}, unmatched.map(r => h('li',null, `שבוע ${Math.round(+r[cW])} · ${r[cTxt]}`)))) : null,
+    pers ? h('div',{class:'xs muted'}, `${pers} משימות אישיות שמפק״צים הוסיפו בעצמם באתר הקודם לא ייובאו (אין לזה מקבילה באתר).`) : null);
+  const go = h('button',{class:'btn primary'}, 'ייבוא הסימונים');
+  const close = openModal({ title:'ייבוא סימונים מאתר הנגזרות הקודם', body, wide:true, footer:[go, h('button',{class:'btn ghost',onclick:()=>close()},'ביטול')] });
+  go.addEventListener('click', async () => {
+    go.disabled = true; go.textContent = 'מייבא…';
+    const docs = {};   // id → { meta, items }
+    let marks = 0;
+    for(const t of teams){
+      const uid = map[t.n]; if(!uid) continue;
+      const m = S.members[uid] || {}; const comp = m.company; if(!comp) continue;
+      const tc = teamCols.find(x => x.n === t.n); if(!tc) continue;
+      for(const x of matched){
+        const v = x.r[tc.i]; if(!(v === true || String(v).toUpperCase() === 'TRUE')) continue;
+        const it = derivWeekItems(x.w, comp).find(i => i.key === x.key); if(!it) continue;
+        const id = it.company ? drvCompDoc(comp, x.w.n) : drvPersDoc(uid, x.w.n);
+        const d = docs[id] || (docs[id] = { meta:{ kind: it.company ? 'company' : 'personal', company: comp, uid: it.company ? '' : uid, week: x.w.n }, items:{} });
+        const at = (tc.u >= 0 && oldParseTs(x.r[tc.u])) || Date.now();
+        if(!d.items[x.key] || d.items[x.key].at > at) d.items[x.key] = { done:true, by: uid, at, imported:true };
+        marks++;
+      }
+    }
+    let written = 0, added = 0;
+    try {
+      for(const [id, d] of Object.entries(docs)){
+        const ex = S.drv[id] || {};
+        const items = Object.assign({}, ex.items || {});
+        let ch = false;
+        Object.entries(d.items).forEach(([k, v]) => { if(!(items[k] && items[k].done)){ items[k] = v; ch = true; added++; } });
+        if(!ch) continue;
+        await S.db.doc('drv/' + id).set(Object.assign({}, stripId(ex), d.meta, { items }));
+        written++;
+      }
+      toast(`הייבוא הסתיים ✓ — ${added} סימונים חדשים`);
+      close();
+    } catch(e){ console.warn(e); toast('הייבוא נעצר: ' + errMsg(e) + ' — אפשר להריץ שוב, סימונים שכבר נכנסו לא יוכפלו.', 'err'); go.disabled = false; go.textContent = 'ייבוא הסימונים'; }
+  });
+}
+
 function derivUploadPicker(){
   const inpEl = h('input',{type:'file', accept:'.xlsx,.xls', hidden:true});
   inpEl.addEventListener('change', async () => {
@@ -3561,6 +3675,7 @@ function derivView(){
     DRV.busy ? h('span',{class:'tag'}, 'בודק עדכונים…') : (DRV.drive && src.fileId) ? h('button',{class:'btn ghost sm',onclick:()=>syncDeriv(true)}, icon('dl',15),'רענון מהקובץ') : null,
     upPick ? [upPick, h('button',{class:'btn ghost sm',onclick:()=>upPick.click()}, icon('upload',15),'טעינת קובץ אקסל')] : null,
     fileUrl ? h('a',{class:'btn ghost sm',href:fileUrl,target:'_blank',rel:'noopener'}, icon('link',15),'פתיחת הקובץ') : null,
+    isAdmin() ? (() => { const p = derivImportOldPicker(); return [p, h('button',{class:'btn ghost sm',title:'ייבוא סימוני ״בוצע״ מקובץ האקסל של אתר הנגזרות הקודם',onclick:()=>p.click()}, icon('upload',15),'ייבוא מהאתר הקודם')]; })() : null,
     isAdmin() ? h('button',{class:'icon-btn',title:'החלפת קובץ מקור',onclick:derivSourceModal}, icon('gear',16)) : null);
   if(UI.arc) syncBar.hidden = true;
   if(!weeks.length) return h('div',null, syncBar, h('div',{class:'card'}, empty(DRV.busy ? 'טוען את הנגזרות מהקובץ…' : 'הנגזרות עוד לא נטענו מהקובץ.','doc')));
