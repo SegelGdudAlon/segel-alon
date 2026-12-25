@@ -809,7 +809,7 @@ const S = {
   phase:'boot', db:null, user:null, assets:null, mcp:null, slow:false,
   me:{ id:null, isOwner:false, name:'', email:null }, canWrite:null,
   membersFinal:false, members:{}, nets:{}, config:{}, tasks:[], bom:[], files:[], posts:[], requests:{},
-  cadets:[], blocks:{}, folders:[], downloads:null, deriv:null, drv:{}, tkfCat:null, cohorts:null, archives:{}, rooms:{},
+  cadets:[], blocks:{}, folders:[], downloads:null, deriv:null, drv:{}, drvCustom:[], tkfCat:null, cohorts:null, archives:{}, rooms:{},
 };
 const UI = {
   route:'general', drawer:false, netView:{}, editLayout:{},
@@ -1141,6 +1141,7 @@ function subscribeAll(onFirst){
   listen('folders', arr => S.folders = arr);
   S.db.doc('deriv/source').onSnapshot(s => { S.deriv = s.exists ? s.data() : null; schedule(); }, e=>console.warn(e));
   listen('drv', arr => { const m={}; arr.forEach(x=>m[x.id]=x); S.drv=m; });
+  listen('drvCustom', arr => S.drvCustom = arr);
   listen('blocks', arr => { const m={}; arr.forEach(x=>m[x.id]=x); S.blocks=m; });
   S.db.doc('app/cohorts').onSnapshot(s => { S.cohorts = s.exists ? s.data() : null; schedule(); }, e=>console.warn(e));
   listen('rooms', arr => { const m={}; arr.forEach(x=>m[x.id]=x); S.rooms=m; });
@@ -2179,7 +2180,7 @@ async function sendInvites(t){
 
 /* ---------- staff ---------- */
 // ייצוא כל הנתונים לקובץ JSON — לגיבוי או להעברת האתר לשרת אחר
-const EXPORT_COLLECTIONS = ['app','archives','blocks','bom','cadets','deriv','drv','files','folders','members','nets','posts','requests','rooms','tasks','tkf','invStock','invReq','invMeta','invLog'];
+const EXPORT_COLLECTIONS = ['app','archives','blocks','bom','cadets','deriv','drv','files','folders','members','nets','posts','requests','rooms','tasks','tkf','invStock','invReq','invMeta','invLog','drvCustom'];
 async function exportAllData(){
   if(!S.downloads) return toast('הורדת קבצים לא זמינה בתצוגה הזו','err');
   toast('אוסף את כל הנתונים…');
@@ -3434,7 +3435,7 @@ function parseBrackets(text){
 // מודל המשימות של שבוע — מחושב מתמונת הקובץ השמורה
 function derivWeekItems(w, comp){
   if(!w || !w.items) return [];
-  if(comp) return applyAssign(derivWeekItems(w), w.n, comp);
+  if(comp) return applyAssign([...derivWeekItems(w), ...customsFor(w.n, comp).map(c => customItem(c, w))].sort((a,b) => a.catRow-b.catRow || DAY_ORDER.indexOf(a.days[0]) - DAY_ORDER.indexOf(b.days[0])), w.n, comp);
   const catRow = {}; w.items.forEach(it => { if(!(it.cat in catRow) || it.row < catRow[it.cat]) catRow[it.cat] = it.row; });
   return w.items.map(it => {
     const { role, notes } = parseBrackets(it.text);
@@ -3476,14 +3477,123 @@ const drvPersDoc = (uid, n) => drvPrefix() + 'p_' + uid + '_w' + n;
 // שיוך ידני של משימות (מ"פ / מפק"ץ הדרכה פלוגתי) — גובר על השיוך האוטומטי מהקובץ
 const drvAsgDoc = (comp, n) => drvPrefix() + 'a_' + hkey(comp) + '_w' + n;
 const ASG_MODES = [ {id:'',label:'לפי הקובץ'}, {id:'all',label:'כל הסגל'}, {id:'each',label:'כל מפק״ץ בנפרד'}, {id:'one',label:'איש סגל אחד'} ];
+/* ---------- עריכה פלוגתית של נגזרות + נגזרות שנוספו באתר ----------
+   עריכה של משימה מהקובץ (כותרת / ימים) נשמרת במסמך השיוך של הפלוגה (drv/a_…) ליד השיוך — המזהה של המשימה לא משתנה, ולכן הסימונים נשמרים.
+   נגזרות חדשות נשמרות באוסף drvCustom: scope = me (רק לי) / company (פלוגה) / battalion (כל הגדוד), mode = all (משותפת) / each (כל מפק״ץ). */
+const canEditBnDeriv = () => !UI.arc && (isAdmin() || isLead(S.me.id, 'hadracha') || netLevel(S.me.id, 'hadracha') === 'bn');
+function customsFor(n, comp){
+  const coh = viewCohortId();
+  return (S.drvCustom || []).filter(c => (c.cohort || COHORT_DEFAULT.legacy) === coh && +c.n === +n && (c.scope === 'battalion' || c.company === comp));
+}
+function customItem(c, w){
+  const catRows = {}; (w.items || []).forEach(it => { if(!(it.cat in catRows) || it.row < catRows[it.cat]) catRows[it.cat] = it.row; });
+  const days = (c.days || []).slice().sort((a,b) => DAY_ORDER.indexOf(a) - DAY_ORDER.indexOf(b));
+  return { key:'x_' + c.id, cat:c.cat || 'נוסף באתר', catRow: c.cat in catRows ? catRows[c.cat] + 0.5 : 9999, text:c.title, title:c.title, notes:'', days,
+    role: c.scope === 'me' ? { type:'one', uid:c.uid, label:'אישי' } : null,
+    company: c.scope === 'me' ? true : c.mode !== 'each', color: (w.catColors || {})[c.cat] || '', custom:c };
+}
+function canEditCustom(c){
+  if(UI.arc || !c) return false;
+  if(isAdmin() || c.by === S.me.id) return true;
+  if(c.scope === 'battalion') return canEditBnDeriv();
+  if(c.scope === 'company') return canAssignDeriv(c.company);
+  return false;
+}
+const daySel = (w, cur) => sel(DAY_ORDER.map(d => ({ value:d, label: d + ((w.dates||{})[d] ? ' · ' + w.dates[d] : '') })), cur, { style:{width:'auto'} });
+const rangeDays = (a, b) => { let i = DAY_ORDER.indexOf(a), j = DAY_ORDER.indexOf(b); if(j < i) [i, j] = [j, i]; return DAY_ORDER.slice(i, j + 1); };
+function drvEditBtn(it, w, comp){
+  if(it.custom) return canEditCustom(it.custom) ? h('button',{class:'icon-btn',title:'עריכת הנגזרת',onclick:e=>{ e.stopPropagation(); drvCustomModal(w, comp, it.custom); }}, icon('edit',16)) : null;
+  return canAssignDeriv(comp) ? h('button',{class:'icon-btn',title:'עריכת כותרת ותאריכים לפלוגה',onclick:e=>{ e.stopPropagation(); drvEditModal(it, w, comp); }}, icon('edit',16)) : null;
+}
+const editedTag = it => it.custom ? h('span',{class:'tag info',title:'נוצרה ע״י ' + nameOf(it.custom.by)}, icon('plus',12), it.custom.scope === 'battalion' ? 'נוספה לגדוד' : it.custom.scope === 'company' ? 'נוספה לפלוגה' : 'נגזרת אישית')
+  : it.edited ? h('span',{class:'tag info',title:'נערך ע״י ' + nameOf(it.eby)}, icon('edit',12), 'נערך לפלוגה') : null;
+function drvEditModal(it, w, comp){
+  const base = it.base || it;
+  const t = inp(it.title, 'כותרת המשימה');
+  const d1 = daySel(w, it.days[0]), d2 = daySel(w, it.days[it.days.length - 1]);
+  const save = h('button',{class:'btn primary'}, 'שמירה');
+  const reset = it.edited ? h('button',{class:'btn ghost',style:{marginInlineStart:'auto'}}, 'חזרה לפי הקובץ') : null;
+  const close = openModal({ title:'עריכת נגזרת · פלוגה ' + comp,
+    body:h('div',{class:'form'},
+      h('div',{class:'xs muted'}, `שבוע ${w.n} · ${it.cat} · בקובץ: „${base.title}” · ${daysLabel(w, base.days)}`),
+      field('כותרת', t),
+      field('ימים', h('div',{style:{display:'flex',gap:'8px',alignItems:'center',flexWrap:'wrap'}}, h('span',{class:'small muted'},'מיום'), d1, h('span',{class:'small muted'},'עד יום'), d2), 'לימים בודדים בוחרים את אותו יום פעמיים.'),
+      h('div',{class:'xs muted'}, 'השינוי חל רק על הפלוגה הזו. הסימונים שכבר נעשו נשמרים.')),
+    footer:[save, h('button',{class:'btn ghost',onclick:()=>close()},'ביטול'), reset] });
+  const write = async val => {
+    const id = drvAsgDoc(comp, w.n);
+    return act(S.drv[id] ? S.db.doc('drv/'+id).update({ items:{ [it.key]: val } }) : S.db.doc('drv/'+id).set({ kind:'assign', company:comp, week:w.n, items:{ [it.key]: val } }), 'נשמר');
+  };
+  save.addEventListener('click', async () => {
+    const title = t.value.trim(); if(!title) return toast('נא למלא כותרת','err');
+    const days = rangeDays(d1.value, d2.value);
+    const same = title === base.title && days.join() === base.days.join();
+    save.disabled = true;
+    if(await write({ title: same ? null : title, days: same ? null : days, eby:S.me.id, eat:Date.now() })) close(); else save.disabled = false;
+  });
+  if(reset) reset.addEventListener('click', async () => { if(await write({ title:null, days:null, eby:S.me.id, eat:Date.now() })) close(); });
+}
+function drvCustomModal(w, comp, cur){
+  const weeks = derivWeeks();
+  const myComp = (meM() || {}).company || '';
+  const scopes = [{ id:'me', label:'רק לי' }];
+  if(canAssignDeriv(comp)) scopes.push({ id:'company', label:'לכל סגל הפלוגה' });
+  if(canEditBnDeriv()) scopes.push({ id:'battalion', label:'לכל הגדוד' });
+  const st = { scope: cur ? cur.scope : 'me', mode: cur ? (cur.mode || 'all') : 'all', n: cur ? +cur.n : w.n };
+  if(!scopes.some(s => s.id === st.scope)) scopes.push({ id:st.scope, label: st.scope === 'battalion' ? 'לכל הגדוד' : 'לכל סגל הפלוגה' });
+  const t = inp(cur ? cur.title : '', 'מה צריך לעשות?');
+  const body = h('div',{class:'form'});
+  let catSel, catOther, d1, d2;
+  const draw = () => {
+    const wk = weeks.find(x => x.n === st.n) || w;
+    const cats = [...new Set((wk.items || []).map(i => i.cat))];
+    catSel = sel([...cats.map(c => ({ value:c, label:c })), { value:'__other', label:'אחר…' }], cur ? (cats.includes(cur.cat) ? cur.cat : '__other') : (cats[0] || '__other'));
+    catOther = inp(cur && !cats.includes(cur.cat) ? cur.cat : '', 'שם הקטגוריה'); catOther.hidden = catSel.value !== '__other';
+    catSel.addEventListener('change', () => { catOther.hidden = catSel.value !== '__other'; });
+    d1 = daySel(wk, cur ? cur.days[0] : 'ראשון'); d2 = daySel(wk, cur ? cur.days[cur.days.length - 1] : 'ראשון');
+    body.replaceChildren(
+      field('למי?', segmented(scopes, st.scope, v => { st.scope = v; draw(); }),
+        st.scope === 'me' ? 'תופיע רק ברשימה שלך.' : st.scope === 'company' ? `תופיע לסגל פלוגה ${cur ? cur.company : comp}.` : 'תופיע בכל הפלוגות בגדוד.'),
+      st.scope !== 'me' ? field('איך מסמנים?', segmented([{ id:'all', label:'סימון אחד משותף' }, { id:'each', label:'כל מפק״ץ בנפרד' }], st.mode, v => { st.mode = v; }),
+        'משותף = מספיק שאחד יסמן. כל מפק״ץ בנפרד = מופיעה ונספרת אצל כל מפק״ץ.') : null,
+      field('כותרת', t),
+      field('שבוע', sel(weeks.map(x => ({ value:String(x.n), label:`שבוע ${x.n}` + (x.name ? ' — ' + x.name : '') })), String(st.n), { onchange:e => { st.n = +e.target.value; draw(); } })),
+      field('ימים', h('div',{style:{display:'flex',gap:'8px',alignItems:'center',flexWrap:'wrap'}}, h('span',{class:'small muted'},'מיום'), d1, h('span',{class:'small muted'},'עד יום'), d2)),
+      field('קטגוריה', h('div',{style:{display:'flex',gap:'8px',flexWrap:'wrap'}}, catSel, catOther)));
+  };
+  draw();
+  const save = h('button',{class:'btn primary'}, cur ? 'שמירה' : 'הוספה');
+  const del = cur ? h('button',{class:'btn ghost danger',style:{marginInlineStart:'auto'}}, icon('trash',15), 'מחיקה') : null;
+  const close = openModal({ title: cur ? 'עריכת נגזרת' : 'נגזרת חדשה', body, footer:[save, h('button',{class:'btn ghost',onclick:()=>close()},'ביטול'), del] });
+  setTimeout(() => t.focus(), 50);
+  save.addEventListener('click', async () => {
+    const title = t.value.trim(); if(!title) return toast('נא למלא כותרת','err');
+    const cat = catSel.value === '__other' ? catOther.value.trim() : catSel.value; if(!cat) return toast('נא לבחור קטגוריה','err');
+    const id = cur ? cur.id : 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const data = Object.assign(cur ? stripId(cur) : { by:S.me.id, at:Date.now(), cohort:viewCohortId() }, {
+      n: st.n, title, cat, days: rangeDays(d1.value, d2.value), scope: st.scope, mode: st.scope === 'me' ? 'all' : st.mode,
+      company: st.scope === 'battalion' ? '' : (cur && cur.company) || (st.scope === 'me' ? myComp : comp),
+      uid: st.scope === 'me' ? ((cur && cur.uid) || S.me.id) : '', eby:S.me.id, eat:Date.now() });
+    if(data.scope !== 'battalion' && !data.company) return toast('צריך להגדיר פלוגה בפרטים האישיים','err');
+    save.disabled = true;
+    if(await act(S.db.doc('drvCustom/' + id).set(data), cur ? 'נשמר' : 'הנגזרת נוספה')) close(); else save.disabled = false;
+  });
+  if(del) del.addEventListener('click', async () => {
+    if(!(await confirmDialog('מחיקת נגזרת', `למחוק את „${cur.title}”? גם הסימונים שלה יימחקו מהתצוגה.`, 'מחיקה', true))) return;
+    if(await act(S.db.doc('drvCustom/' + cur.id).delete(), 'נמחקה')) close();
+  });
+}
+
 function applyAssign(items, n, comp){
   const d = S.drv[drvAsgDoc(comp, n)], A = (d && d.items) || {};
   return items.map(it => {
-    const a = A[it.key]; if(!a || !a.mode) return it;
-    const o = Object.assign({}, it, { base:it, asg:a });
+    const a = A[it.key]; if(!a || !(a.mode || a.title || a.days)) return it;
+    const o = Object.assign({}, it, { base:it, eby:a.eby }, a.mode ? { asg:a } : {});
     if(a.mode==='all'){ o.company = true; o.role = null; }
     else if(a.mode==='each'){ o.company = false; o.role = null; }
     else if(a.mode==='one' && a.uid){ o.company = true; o.role = { type:'one', uid:a.uid, label:'שויך ידנית' }; }
+    if(a.title){ o.title = a.title; o.edited = true; }
+    if(Array.isArray(a.days) && a.days.length){ o.days = a.days.slice().sort((x,y)=>DAY_ORDER.indexOf(x)-DAY_ORDER.indexOf(y)); o.edited = true; }
     return o;
   });
 }
@@ -3808,12 +3918,12 @@ function derivMine(w){
           byDay ? h('span',{class:'tag'}, it.cat) : null,
           it.company && !it.role ? h('span',{class:'tag brand'}, icon('users',12), 'פלוגתי — משותף לסגל') : null,
           it.role ? h('span',{class:'tag accent'}, icon('user',12), it.role.label + (holders.length ? ' · ' + holders.map(nameOf).join(', ') : ' · לא נמצא בפלוגה')) : null,
-          asgTag(it),
+          asgTag(it), editedTag(it),
           st && (it.company) ? h('span',{class:'xs muted'}, '✓ ' + nameOf(st.by) + ' · ' + fmtTs(st.at)) : null)),
-      asgBtn(it, w, comp));
+      drvEditBtn(it, w, comp), it.custom && it.custom.scope === 'me' ? null : asgBtn(it, w, comp));
   };
   return h('div',null, weekHeader(w),
-    card(`שבוע ${w.n} — ${w.name||''}`,'check', [ h('span',{class:'tag ok'}, `${doneN}/${items.length} בוצעו`), h('span',{class:'tag'}, comp) ],
+    card(`שבוע ${w.n} — ${w.name||''}`,'check', [ h('span',{class:'tag ok'}, `${doneN}/${items.length} בוצעו`), h('span',{class:'tag'}, comp), UI.arc ? null : h('button',{class:'btn primary sm',onclick:()=>drvCustomModal(w, comp)}, icon('plus',14), 'נגזרת חדשה') ],
       h('div',{class:'card-body',style:{paddingBottom:'6px',display:'flex',alignItems:'center',gap:'12px',flexWrap:'wrap'}}, h('div',{class:'progress',style:{flex:'1 1 200px'}}, h('i',{style:{width:pctOf(doneN,items.length)+'%'}})), groupSeg, drvHideSeg()),
       m.position!=='מפק״ץ' ? h('div',{class:'xs muted',style:{padding:'0 16px 8px'}}, 'מוצגות המשימות הפלוגתיות. המשימות האישיות מופיעות אצל המפק״צים.') : null,
       canAssignDeriv(comp) ? h('div',{class:'xs muted',style:{padding:'0 16px 8px'}}, icon('users',12), ' אפשר לשייך כל משימה ידנית בכפתור ', icon('users',12), ' — לכל הסגל, לכל מפק״ץ בנפרד או לאיש סגל אחד. את כל משימות השבוע (כולל האישיות) תמצאו ב״בקרה פלוגתית״.') : null,
@@ -3869,9 +3979,9 @@ function derivCompany(w, weeks){
         st ? [h('b',null,'✓ בוצע'), h('span',{class:'xs'}, ` · ${nameOf(st.by)} · ${fmtTs(st.at)}`)] : h('span',null, 'טרם בוצע'),
         h('span',{class:'xs muted',style:{marginInlineStart:'8px'}}, '· ' + who)));
   };
-  const matrix = items.length && mfs.length ? card('משימות השבוע לפי מפק״ץ — שבוע ' + w.n,'table', [drvHideSeg()], h('div',{class:'mgrid-wrap'}, mItems.length ? h('table',{class:'mgrid'},
+  const matrix = items.length && mfs.length ? card('משימות השבוע לפי מפק״ץ — שבוע ' + w.n,'table', [drvHideSeg(), canAssignDeriv(comp) || canEditBnDeriv() ? h('button',{class:'btn primary sm',onclick:()=>drvCustomModal(w, comp)}, icon('plus',14), 'נגזרת חדשה') : null], h('div',{class:'mgrid-wrap'}, mItems.length ? h('table',{class:'mgrid'},
     h('thead',null, h('tr',null, h('th',{class:'namecol'},'משימה'), mfs.map(m => h('th',null, nameOf(m.id))))),
-    h('tbody',null, mItems.map(it => h('tr',null, h('td',{class:'namecol',style:Object.assign({fontWeight:500,fontSize:'13px'}, it.color ? { background:`linear-gradient(${catTint(it.color)},${catTint(it.color)}),#fff`, boxShadow:`inset -4px 0 0 ${it.color}` } : {})}, h('div',{style:{display:'flex',gap:'4px',alignItems:'flex-start'}}, h('div',{style:{flex:1}}, emphText(it.title)), asgBtn(it, w, comp)), h('div',{class:'xs muted'}, it.cat + ' · ' + daysLabel(w, it.days))),
+    h('tbody',null, mItems.map(it => h('tr',null, h('td',{class:'namecol',style:Object.assign({fontWeight:500,fontSize:'13px'}, it.color ? { background:`linear-gradient(${catTint(it.color)},${catTint(it.color)}),#fff`, boxShadow:`inset -4px 0 0 ${it.color}` } : {})}, h('div',{style:{display:'flex',gap:'4px',alignItems:'flex-start'}}, h('div',{style:{flex:1}}, emphText(it.title), it.custom || it.edited ? h('span',{class:'xs',style:{color:'var(--info, #2f6fb0)',marginInlineStart:'6px'}}, it.custom ? '(נוספה)' : '(נערכה)') : null), drvEditBtn(it, w, comp), it.custom && it.custom.scope === 'me' ? null : asgBtn(it, w, comp)), h('div',{class:'xs muted'}, it.cat + ' · ' + daysLabel(w, it.days))),
       it.company ? mergedCell(it) : mfs.map(m => { const st = drvState(it, w.n, comp, m.id); return h('td',null, h('div',{class:'mcell '+(st?'done':''), style:{cursor:'default'}, title: st ? 'בוצע ' + fmtTs(st.at) : 'טרם בוצע'}, st ? h('b',null,'✓') : h('span',null,'—'))); })))),
     h('tfoot',null, h('tr',null, h('td',{class:'namecol'},'בוצע (אישיות)'), mfs.map(m => { const d = persItems.filter(i=>drvState(i,w.n,comp,m.id)).length; return h('td',null, `${d}/${persItems.length}`); }))))
     : empty('כל המשימות של השבוע סומנו כבוצעו ✓','check')))
