@@ -346,6 +346,7 @@ table.mgrid{border-collapse:separate;border-spacing:0;font-size:13px;min-width:1
 .mgrid th,.mgrid td{border-bottom:1px solid var(--line);border-inline-start:1px solid var(--line);padding:0}
 .mgrid thead th{position:sticky;top:0;z-index:2;background:var(--soft);font-size:12px;font-weight:700;color:#3c4a40;padding:8px 6px;min-width:104px;max-width:120px;text-align:center;line-height:1.25;vertical-align:bottom}
 .mgrid thead th.grp-exp{background:#eef2ec}
+.mgrid .mcell.merged{flex-direction:row;flex-wrap:wrap;justify-content:flex-start;align-items:center;padding:0 12px;gap:4px;text-align:right;min-height:40px}
 .mgrid .namecol{position:sticky;right:0;z-index:1;background:#fff;min-width:150px;max-width:190px;text-align:right;padding:8px 12px;font-weight:600;border-inline-start:0;box-shadow:-2px 0 0 var(--line)}
 .mgrid thead th.namecol{z-index:3;background:var(--soft)}
 .mgrid tfoot td{position:sticky;bottom:0;background:var(--soft);font-size:12px;text-align:center;padding:6px;font-weight:700;color:var(--muted)}
@@ -3755,6 +3756,11 @@ function weekHeader(w){
     hol.length ? h('div',{class:'chips',style:{margin:'0 0 8px'}}, hol.map(([d,t]) => h('span',{class:'tag info'}, DAY_SHORT[d] + ' ' + (w.dates[d]||'') + ' · ' + t))) : null,
     w.notes ? h('div',{class:'banner warn',style:{margin:'0 0 12px'}}, icon('flag'), h('div',{style:{whiteSpace:'pre-wrap'}}, h('b',null,'דגשים לשבוע: '), w.notes)) : null);
 }
+// הסתרת משימות שסומנו כבוצעו — נשמר במכשיר
+const drvHideDone = () => { if(UI.drvHide == null){ try { UI.drvHide = localStorage.getItem('segel-drv-hide') === '1'; } catch(_){ UI.drvHide = false; } } return UI.drvHide; };
+function drvHideSeg(){
+  return segmented([{id:'show',label:'הצגת המסומנות'},{id:'hide',label:'הסתרת המסומנות'}], drvHideDone() ? 'hide' : 'show', v => { UI.drvHide = v === 'hide'; try { localStorage.setItem('segel-drv-hide', UI.drvHide ? '1' : '0'); } catch(_){} render(); });
+}
 function derivMine(w){
   const me = S.me.id, m = meM() || {}, comp = m.company || '';
   if(!comp) return h('div',{class:'card'}, empty('כדי לראות את הנגזרות צריך להגדיר פלוגה בפרטים האישיים שלך.','user'), h('div',{style:{textAlign:'center',paddingBottom:'16px'}}, h('button',{class:'btn primary sm',onclick:()=>memberModal(me)},'עדכון הפרטים שלי')));
@@ -3770,6 +3776,8 @@ function derivMine(w){
       groups.push({ cat: day + ((w.dates||{})[day] ? ' · ' + w.dates[day] : '') + (isToday ? ' · היום' : ''), today:isToday, items:its }); });
   } else items.forEach(it => { const g = groups[groups.length-1]; if(g && g.cat===it.cat) g.items.push(it); else groups.push({ cat:it.cat, items:[it] }); });
   const groupSeg = segmented([{id:'cat',label:'לפי קטגוריות'},{id:'day',label:'לפי ימים'}], byDay ? 'day' : 'cat', v => { UI.drvGroup = v; try { localStorage.setItem('segel-drv-group', v); } catch(_){} render(); });
+  const hide = drvHideDone();
+  const visibleOf = g => hide ? g.items.filter(i => !drvState(i, w.n, comp, me)) : g.items;
   const row = it => {
     const st = drvState(it, w.n, comp, me);
     const holders = it.role ? roleHolders(it, comp) : [];
@@ -3789,10 +3797,10 @@ function derivMine(w){
   };
   return h('div',null, weekHeader(w),
     card(`שבוע ${w.n} — ${w.name||''}`,'check', [ h('span',{class:'tag ok'}, `${doneN}/${items.length} בוצעו`), h('span',{class:'tag'}, comp) ],
-      h('div',{class:'card-body',style:{paddingBottom:'6px',display:'flex',alignItems:'center',gap:'12px',flexWrap:'wrap'}}, h('div',{class:'progress',style:{flex:'1 1 200px'}}, h('i',{style:{width:pctOf(doneN,items.length)+'%'}})), groupSeg),
+      h('div',{class:'card-body',style:{paddingBottom:'6px',display:'flex',alignItems:'center',gap:'12px',flexWrap:'wrap'}}, h('div',{class:'progress',style:{flex:'1 1 200px'}}, h('i',{style:{width:pctOf(doneN,items.length)+'%'}})), groupSeg, drvHideSeg()),
       m.position!=='מפק״ץ' ? h('div',{class:'xs muted',style:{padding:'0 16px 8px'}}, 'מוצגות המשימות הפלוגתיות. המשימות האישיות מופיעות אצל המפק״צים.') : null,
       canAssignDeriv(comp) ? h('div',{class:'xs muted',style:{padding:'0 16px 8px'}}, icon('users',12), ' אפשר לשייך כל משימה ידנית בכפתור ', icon('users',12), ' — לכל הסגל, לכל מפק״ץ בנפרד או לאיש סגל אחד. את כל משימות השבוע (כולל האישיות) תמצאו ב״בקרה פלוגתית״.') : null,
-      h('div',{class:'card-body flush'}, groups.length ? groups.map(g => [ h('div',{class:'sub-head' + (g.today ? ' drv-today' : '')}, g.cat, h('span',{class:'count gray'}, g.items.filter(i=>drvState(i,w.n,comp,me)).length + '/' + g.items.length)), g.items.map(row) ]) : empty('אין משימות בשבוע הזה','check'))));
+      h('div',{class:'card-body flush'}, groups.length ? (() => { const gs = groups.filter(g => visibleOf(g).length); return gs.length ? gs.map(g => [ h('div',{class:'sub-head' + (g.today ? ' drv-today' : '')}, g.cat, h('span',{class:'count gray'}, g.items.filter(i=>drvState(i,w.n,comp,me)).length + '/' + g.items.length)), visibleOf(g).map(row) ]) : empty('כל המשימות של השבוע סומנו כבוצעו ✓','check'); })() : empty('אין משימות בשבוע הזה','check'))));
 }
 function compStatsScope(comp, w, weeks){
   const f = UI.drv;
@@ -3831,13 +3839,27 @@ function derivCompany(w, weeks){
           it.role ? h('span',{class:'tag accent'}, it.role.label + (holders.length ? ' · '+holders.map(nameOf).join(', ') : ' · לא נמצא')) : null,
           asgTag(it),
           st ? h('span',{class:'xs muted'}, '✓ ' + nameOf(st.by) + ' · ' + fmtTs(st.at)) : null)), asgBtn(it, w, comp)); }) : empty('אין משימות פלוגתיות השבוע','check')));
-  const matrix = persItems.length && mfs.length ? card('משימות אישיות — שבוע ' + w.n,'table', null, h('div',{class:'mgrid-wrap'}, h('table',{class:'mgrid'},
+  const canTog = isAdmin() || (meM()||{}).company===comp;
+  const hideM = drvHideDone();
+  const rowDone = it => it.company ? !!drvState(it, w.n, comp) : mfs.length && mfs.every(m => drvState(it, w.n, comp, m.id));
+  const mItems = items.filter(it => !(hideM && rowDone(it)));
+  const mergedCell = it => {
+    const st = drvState(it, w.n, comp); const holders = it.role ? roleHolders(it, comp) : [];
+    const who = it.role ? (it.role.type === 'one' ? 'משויך ל' + (holders.map(nameOf).join(', ') || '—') : it.role.label + (holders.length ? ' · ' + holders.map(nameOf).join(', ') : '')) : 'משותף לכל הסגל';
+    return h('td',{colspan: mfs.length},
+      h('div',{class:'mcell merged ' + (st ? 'done' : ''), style:{cursor: canTog ? 'pointer' : 'default'}, title: canTog ? (st ? 'לחיצה לביטול הסימון' : 'לחיצה לסימון כבוצע') : '',
+        onclick: canTog ? () => drvToggle(it, w.n, comp, S.me.id, !st) : null},
+        st ? [h('b',null,'✓ בוצע'), h('span',{class:'xs'}, ` · ${nameOf(st.by)} · ${fmtTs(st.at)}`)] : h('span',null, 'טרם בוצע'),
+        h('span',{class:'xs muted',style:{marginInlineStart:'8px'}}, '· ' + who)));
+  };
+  const matrix = items.length && mfs.length ? card('משימות השבוע לפי מפק״ץ — שבוע ' + w.n,'table', [drvHideSeg()], h('div',{class:'mgrid-wrap'}, mItems.length ? h('table',{class:'mgrid'},
     h('thead',null, h('tr',null, h('th',{class:'namecol'},'משימה'), mfs.map(m => h('th',null, nameOf(m.id))))),
-    h('tbody',null, persItems.map(it => h('tr',null, h('td',{class:'namecol',style:{fontWeight:500,fontSize:'13px'}}, h('div',{style:{display:'flex',gap:'4px',alignItems:'flex-start'}}, h('div',{style:{flex:1}}, emphText(it.title)), asgBtn(it, w, comp)), h('div',{class:'xs muted'}, it.cat + ' · ' + daysLabel(w,it.days)), asgTag(it)),
-      mfs.map(m => { const st = drvState(it, w.n, comp, m.id); return h('td',null, h('div',{class:'mcell '+(st?'done':''), style:{cursor:'default'}, title: st ? 'בוצע ' + fmtTs(st.at) : 'טרם בוצע'}, st ? h('b',null,'✓') : h('span',null,'—'))); })))),
-    h('tfoot',null, h('tr',null, h('td',{class:'namecol'},'בוצע'), mfs.map(m => { const d = persItems.filter(i=>drvState(i,w.n,comp,m.id)).length; return h('td',null, `${d}/${persItems.length}`); }))))))
-    : null;
-  return h('div',null, weekHeader(w), summary, compCard, matrix, mfCard);
+    h('tbody',null, mItems.map(it => h('tr',null, h('td',{class:'namecol',style:{fontWeight:500,fontSize:'13px'}}, h('div',{style:{display:'flex',gap:'4px',alignItems:'flex-start'}}, h('div',{style:{flex:1}}, emphText(it.title)), asgBtn(it, w, comp)), h('div',{class:'xs muted'}, it.cat + ' · ' + daysLabel(w, it.days))),
+      it.company ? mergedCell(it) : mfs.map(m => { const st = drvState(it, w.n, comp, m.id); return h('td',null, h('div',{class:'mcell '+(st?'done':''), style:{cursor:'default'}, title: st ? 'בוצע ' + fmtTs(st.at) : 'טרם בוצע'}, st ? h('b',null,'✓') : h('span',null,'—'))); })))),
+    h('tfoot',null, h('tr',null, h('td',{class:'namecol'},'בוצע (אישיות)'), mfs.map(m => { const d = persItems.filter(i=>drvState(i,w.n,comp,m.id)).length; return h('td',null, `${d}/${persItems.length}`); }))))
+    : empty('כל המשימות של השבוע סומנו כבוצעו ✓','check')))
+    : compCard;
+  return h('div',null, weekHeader(w), summary, matrix, mfCard);
 }
 function derivBattalion(w, weeks){
   const f = UI.drv;
