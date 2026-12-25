@@ -222,6 +222,16 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .tbl td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
 .tbl tr.click{cursor:pointer}.tbl tr.click:hover td{background:var(--soft)}
 .tbl-wrap{overflow-x:auto}
+.hero-side{display:flex;flex-direction:column;gap:10px;align-items:stretch}
+.drv-home{display:block;text-decoration:none;color:inherit;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:10px 14px;min-width:230px;transition:background .15s}
+.drv-home:hover{background:rgba(255,255,255,.2)}
+.drv-home-top{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.drv-home-go{font-size:12.5px;font-weight:700;opacity:.9}
+.drv-home-st{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:13px}
+.drv-pill{background:rgba(255,255,255,.2);border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700}
+.drv-pill.red{background:#c0392b;color:#fff}
+.drv-pill.ok{background:rgba(143,209,158,.35)}
+.sub-head.drv-today{background:var(--brand-soft);color:var(--brand)}
 .input.missing{border-color:var(--warn);background:var(--warn-soft)}
 .me-chip .prof-dot{width:9px;height:9px;border-radius:50%;background:#f0b64b;display:inline-block;box-shadow:0 0 0 2px rgba(255,255,255,.6)}
 .sec-tgl{flex:none;margin-inline-end:-4px}
@@ -1225,6 +1235,7 @@ function sidebar(){
     navItem('general','כללי', icon('home')),
     navItem('tasks','משימות', icon('cal'), myWeek ? h('span',{class:'count gray'},myWeek) : null),
     navItem('mentoring','מעקב חניכה', icon('grad')),
+    (() => { const d = derivMySummary(); return navItem('deriv','נגזרות הדרכה', icon('check'), d && (d.late || d.today) ? h('span',{class:'count'+(d.late?' red':' gray'), title: d.late ? `${d.late} באיחור` : `${d.today} להיום`}, d.late + d.today) : null); })(),
     navItem('archive','ארכיון מחזורים', icon('folder')),
     navItem('staff','אנשי סגל', icon('users'), reqCount ? h('span',{class:'count'},reqCount) : null),
     navItem('phonebook','ספר טלפונים', icon('phone')),
@@ -1242,6 +1253,7 @@ function routeView(){
   if(r==='tasks') return tasksView();
   if(r==='staff') return staffView();
   if(r==='mentoring') return mentoringView();
+  if(r==='deriv') return derivPage();
   if(r==='phonebook') return phonebookView();
   if(r==='archive') return archiveView();
   if(r.startsWith('net-') && NET_BY_ID[r.slice(4)]) return netView(NET_BY_ID[r.slice(4)]);
@@ -1263,7 +1275,7 @@ function generalView(){
       h('h1',null,'שלום, ', first),
       h('p',null, fmtLong(today)),
       myNets.length ? h('div',{class:'chips',style:{marginTop:'10px'}}, myNets.map(n => h('a',{class:'net-tag',href:'#net-'+n.id}, h('i',{style:{background:n.color}}), n.name, ' · ', LEVEL_LABEL[netLevel(me,n.id)] || 'מוביל'))) : h('p',{class:'small'}, 'עדיין לא שויכת לנע״ת.')),
-    cohortCard());
+    h('div',{class:'hero-side'}, cohortCard(), derivHomeCard()));
 
   const kpis = h('div',{class:'kpis'},
     h('div',{class:'kpi amber'}, h('div',{class:'kpi-num'}, myBom.length), h('div',{class:'kpi-label'}, 'משימות פתוחות שלי')),
@@ -2378,13 +2390,14 @@ function tally(cadets, events){
 }
 function mentoringView(){
   const f = UI.ment;
+  if(f.tab==='deriv') f.tab = 'table';   // הנגזרות עברו לעמוד משלהן
   if(!f.mentor || !S.members[f.mentor]) f.mentor = S.me.id;
   if(f.company === null) f.company = (meM() || {}).company || '';
   return h('div',null,
     arcBanner(),
     pageHead(h('span',null,'מעקב חניכה ', h('span',{class:'tag accent',style:{fontSize:'15px',padding:'3px 12px'}}, cohortName(viewCohortId()))),'מופעי חניכה לכל צוער, תיק פיתוח צוותי (תקפ״ץ), נגזרות הדרכה שבועיות, ובקרה פלוגתית וגדודית.',
-      segmented([{id:'table',label:'טבלת חניכה'},{id:'tkf',label:'תקפ״ץ'},{id:'deriv',label:'נגזרות הדרכה'}], f.tab, v=>{ f.tab=v; render(); })),
-    f.tab==='tkf' ? tkfView() : f.tab==='deriv' ? derivView() : h('div',null, mentorTable(),
+      segmented([{id:'table',label:'טבלת חניכה'},{id:'tkf',label:'תקפ״ץ'}], f.tab, v=>{ f.tab=v; render(); })),
+    f.tab==='tkf' ? tkfView() : h('div',null, mentorTable(),
       h('h2',{id:'ment-control',style:{display:'flex',alignItems:'center',gap:'8px',margin:'26px 2px 12px',fontSize:'20px'}}, icon('grad'), 'בקרת חניכה'),
       mentorControl()));
 }
@@ -3625,7 +3638,7 @@ async function syncDeriv(force){
 function derivAutoSync(){
   if(DRV.timer) return;
   DRV.timer = setInterval(() => {
-    if(UI.route==='mentoring' && UI.ment.tab==='deriv' && !UI.arc && document.visibilityState==='visible' && Date.now()-DRV.lastCheck > 55000) syncDeriv(false);
+    if(UI.route==='deriv' && !UI.arc && document.visibilityState==='visible' && Date.now()-DRV.lastCheck > 55000) syncDeriv(false);
   }, 15000);
 }
 function derivSourceModal(){
@@ -3653,6 +3666,41 @@ function daysLabel(w, days){
   if(days.length >= 7) return 'כל השבוע';
   if(days.length > 1) return DAY_SHORT[days[0]] + '–' + DAY_SHORT[days[days.length-1]];
   return 'יום ' + DAY_SHORT[days[0]] + ' ' + ((w.dates||{})[days[0]] || '');
+}
+function derivPage(){
+  return h('div',null, arcBanner(),
+    pageHead(h('span',null,'נגזרות הדרכה ', h('span',{class:'tag accent',style:{fontSize:'15px',padding:'3px 12px'}}, cohortName(viewCohortId()))), 'הצ׳קליסט השבועי מקובץ הנגזרות, ובקרה פלוגתית וגדודית'),
+    derivView());
+}
+// סיכום אישי לשבוע הנוכחי: כמה בוצע, מה פתוח להיום ומה באיחור (מהשבוע הנוכחי והקודם)
+function derivMySummary(){
+  if(UI.arc) return null;
+  const m = meM() || {}, comp = m.company, me = S.me.id; if(!comp) return null;
+  const weeks = derivWeeks(); if(!weeks.length) return null;
+  const curN = currentWeekN(); const idx = weeks.findIndex(w => w.n === curN); if(idx < 0) return null;
+  const w = weeks[idx], today = parseLocal(todayStr()).getTime();
+  const lastDay = (wk, it) => Math.max(...it.days.map(d => (weekDate(wk, d) || new Date(0)).getTime()));
+  const items = myDerivItems(derivWeekItems(w, comp), comp);
+  const done = items.filter(i => drvState(i, w.n, comp, me)).length;
+  let todayN = 0, late = 0;
+  weeks.slice(Math.max(0, idx - 1), idx + 1).forEach(wk => myDerivItems(derivWeekItems(wk, comp), comp).forEach(it => {
+    if(drvState(it, wk.n, comp, me)) return;
+    const d = lastDay(wk, it); if(!d) return;
+    if(it.days.some(x => { const t = weekDate(wk, x); return t && t.getTime() === today; })) todayN++;
+    else if(d < today) late++;
+  }));
+  return { w, total: items.length, done, today: todayN, late, pct: pctOf(done, items.length) };
+}
+function derivHomeCard(){
+  const d = derivMySummary(); if(!d || !d.total) return null;
+  return h('a',{class:'drv-home', href:'#deriv', title:'מעבר לנגזרות ההדרכה'},
+    h('div',{class:'drv-home-top'}, icon('check',16), h('b',null,'הנגזרות שלי'), h('span',{class:'xs'}, `שבוע ${d.w.n}`), h('span',{style:{flex:1}}), h('span',{class:'drv-home-go'}, 'לנגזרות ←')),
+    h('div',{class:'co-prog'}, h('i',{style:{width:d.pct+'%'}})),
+    h('div',{class:'drv-home-st'},
+      h('span',null, h('b',null, `${d.done}/${d.total}`), ' בוצעו השבוע'),
+      d.today ? h('span',{class:'drv-pill'}, `${d.today} להיום`) : null,
+      d.late ? h('span',{class:'drv-pill red'}, `${d.late} באיחור`) : null,
+      !d.today && !d.late ? h('span',{class:'drv-pill ok'}, 'אין פתוחות להיום ✓') : null));
 }
 function derivView(){
   derivAutoSync();
@@ -3712,7 +3760,16 @@ function derivMine(w){
   if(!comp) return h('div',{class:'card'}, empty('כדי לראות את הנגזרות צריך להגדיר פלוגה בפרטים האישיים שלך.','user'), h('div',{style:{textAlign:'center',paddingBottom:'16px'}}, h('button',{class:'btn primary sm',onclick:()=>memberModal(me)},'עדכון הפרטים שלי')));
   const items = myDerivItems(derivWeekItems(w, comp), comp);
   const doneN = items.filter(i => drvState(i, w.n, comp, me)).length;
-  const groups = []; items.forEach(it => { const g = groups[groups.length-1]; if(g && g.cat===it.cat) g.items.push(it); else groups.push({ cat:it.cat, items:[it] }); });
+  const byDay = (UI.drvGroup || (UI.drvGroup = (() => { try { return localStorage.getItem('segel-drv-group') || 'cat'; } catch(_){ return 'cat'; } })())) === 'day';
+  const groups = [];
+  if(byDay){
+    const allWeek = it => daysLabel(w, it.days) === 'כל השבוע';
+    const aw = items.filter(allWeek); if(aw.length) groups.push({ cat:'כל השבוע', items:aw });
+    DAY_ORDER.forEach(day => { const its = items.filter(it => !allWeek(it) && it.days[0] === day); if(!its.length) return;
+      const dt = weekDate(w, day); const isToday = dt && dt.getTime() === parseLocal(todayStr()).getTime();
+      groups.push({ cat: day + ((w.dates||{})[day] ? ' · ' + w.dates[day] : '') + (isToday ? ' · היום' : ''), today:isToday, items:its }); });
+  } else items.forEach(it => { const g = groups[groups.length-1]; if(g && g.cat===it.cat) g.items.push(it); else groups.push({ cat:it.cat, items:[it] }); });
+  const groupSeg = segmented([{id:'cat',label:'לפי קטגוריות'},{id:'day',label:'לפי ימים'}], byDay ? 'day' : 'cat', v => { UI.drvGroup = v; try { localStorage.setItem('segel-drv-group', v); } catch(_){} render(); });
   const row = it => {
     const st = drvState(it, w.n, comp, me);
     const holders = it.role ? roleHolders(it, comp) : [];
@@ -3723,6 +3780,7 @@ function derivMine(w){
         h('div',{class:'li-title'}, emphText(it.title)),
         h('div',{class:'chips',style:{marginTop:'4px',alignItems:'center'}},
           h('span',{class:'tag'}, icon('cal',12), daysLabel(w, it.days)),
+          byDay ? h('span',{class:'tag'}, it.cat) : null,
           it.company && !it.role ? h('span',{class:'tag brand'}, icon('users',12), 'פלוגתי — משותף לסגל') : null,
           it.role ? h('span',{class:'tag accent'}, icon('user',12), it.role.label + (holders.length ? ' · ' + holders.map(nameOf).join(', ') : ' · לא נמצא בפלוגה')) : null,
           asgTag(it),
@@ -3731,10 +3789,10 @@ function derivMine(w){
   };
   return h('div',null, weekHeader(w),
     card(`שבוע ${w.n} — ${w.name||''}`,'check', [ h('span',{class:'tag ok'}, `${doneN}/${items.length} בוצעו`), h('span',{class:'tag'}, comp) ],
-      h('div',{class:'card-body',style:{paddingBottom:'6px'}}, h('div',{class:'progress'}, h('i',{style:{width:pctOf(doneN,items.length)+'%'}}))),
+      h('div',{class:'card-body',style:{paddingBottom:'6px',display:'flex',alignItems:'center',gap:'12px',flexWrap:'wrap'}}, h('div',{class:'progress',style:{flex:'1 1 200px'}}, h('i',{style:{width:pctOf(doneN,items.length)+'%'}})), groupSeg),
       m.position!=='מפק״ץ' ? h('div',{class:'xs muted',style:{padding:'0 16px 8px'}}, 'מוצגות המשימות הפלוגתיות. המשימות האישיות מופיעות אצל המפק״צים.') : null,
       canAssignDeriv(comp) ? h('div',{class:'xs muted',style:{padding:'0 16px 8px'}}, icon('users',12), ' אפשר לשייך כל משימה ידנית בכפתור ', icon('users',12), ' — לכל הסגל, לכל מפק״ץ בנפרד או לאיש סגל אחד. את כל משימות השבוע (כולל האישיות) תמצאו ב״בקרה פלוגתית״.') : null,
-      h('div',{class:'card-body flush'}, groups.length ? groups.map(g => [ h('div',{class:'sub-head'}, g.cat, h('span',{class:'count gray'}, g.items.filter(i=>drvState(i,w.n,comp,me)).length + '/' + g.items.length)), g.items.map(row) ]) : empty('אין משימות בשבוע הזה','check'))));
+      h('div',{class:'card-body flush'}, groups.length ? groups.map(g => [ h('div',{class:'sub-head' + (g.today ? ' drv-today' : '')}, g.cat, h('span',{class:'count gray'}, g.items.filter(i=>drvState(i,w.n,comp,me)).length + '/' + g.items.length)), g.items.map(row) ]) : empty('אין משימות בשבוע הזה','check'))));
 }
 function compStatsScope(comp, w, weeks){
   const f = UI.drv;
