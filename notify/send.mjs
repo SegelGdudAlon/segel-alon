@@ -33,11 +33,11 @@ async function tokensOf(field, value){
   const q = await db.collection('push').where(field, '==', value).get();
   return q.docs.map(d => d.id);
 }
-async function send(tokens, title, body, tag){
+async function send(tokens, title, body, tag, page){
   if(!tokens.length) return 0;
   if(DRY){ console.log('[DRY]', tokens.length, 'מכשירים:', title, '|', body); return tokens.length; }
   const webpush = { notification: Object.assign({ dir: 'rtl', lang: 'he' }, tag ? { tag } : {}, SITE ? { icon: SITE + 'icon-192.png', badge: SITE + 'badge-96.png' } : {}) };
-  if(SITE.startsWith('https://')) webpush.fcmOptions = { link: SITE + '#general' };
+  if(SITE.startsWith('https://')) webpush.fcmOptions = { link: SITE + '#' + (page || 'general') };
   const res = await fcm.sendEachForMulticast({ tokens, notification: { title, body }, webpush });
   const dead = [];
   res.responses.forEach((r, i) => { if(!r.success){ console.warn('נכשל:', r.error && r.error.code); if(r.error && BAD_TOKEN.has(r.error.code)) dead.push(tokens[i]); } });
@@ -156,7 +156,7 @@ async function derivNotifications(onlyEmail){
     const tokens = await tokensOf('member', uid);
     if(!onlyEmail && !DRY) await db.doc('notifLog/' + logId).set({ at: Date.now(), day: today });
     if(!tokens.length) continue;
-    sent += await send(tokens, title, body, 'segel-deriv-' + kind);
+    sent += await send(tokens, title, body, 'segel-deriv-' + kind, 'deriv');
   }
   console.log(`נגזרות: ${sent} התראות נשלחו (שבוע ${D.cur.n}).`);
 }
