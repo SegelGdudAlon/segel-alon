@@ -3253,13 +3253,26 @@ const SHEETS_X = (() => {
   const dec = a => { const m = a.match(/^([A-Z]+)(\d+)$/); return { c:colN(m[1]), r:+m[2]-1 }; };
   return { utils:{ decode_range: ref => { const [a,b] = ref.split(':'); return { s:dec(a), e:dec(b||a) }; }, encode_cell: ({r,c}) => colL(c) + (r+1) } };
 })();
+// צבע רקע של תא מ-Sheets API ({red,green,blue} בין 0 ל-1) → #rrggbb, או '' ללבן/ללא
+function sheetsBg(v){
+  const b = v && v.effectiveFormat && v.effectiveFormat.backgroundColor; if(!b) return '';
+  const hx = x => Math.round((x || 0) * 255).toString(16).padStart(2, '0');
+  const c = '#' + hx(b.red) + hx(b.green) + hx(b.blue);
+  return c === '#ffffff' || c === '#000000' ? '' : c;
+}
+// צבע רקע של תא מקובץ xlsx שנטען ידנית (SheetJS עם cellStyles)
+function xlsxBg(cell){
+  const rgb = cell && cell.s && cell.s.fgColor && cell.s.fgColor.rgb; if(!rgb) return '';
+  const c = '#' + String(rgb).slice(-6).toLowerCase();
+  return c === '#ffffff' || c === '#000000' ? '' : c;
+}
 function sheetsToWorkbook(j){
   const wb = { SheetNames:[], Sheets:{} };
   (j.sheets || []).forEach(sh => {
     const name = sh.properties.title; const rows = ((sh.data||[])[0] || {}).rowData || [];
     const ws = { '!merges': (sh.merges||[]).map(m => ({ s:{ r:m.startRowIndex||0, c:m.startColumnIndex||0 }, e:{ r:(m.endRowIndex||1)-1, c:(m.endColumnIndex||1)-1 } })) };
     let maxR = 0, maxC = 0;
-    rows.forEach((row, r) => (row.values||[]).forEach((v, c) => { if(v && v.formattedValue != null && v.formattedValue !== ''){ ws[SHEETS_X.utils.encode_cell({r,c})] = { w:String(v.formattedValue) }; maxR = Math.max(maxR, r); maxC = Math.max(maxC, c); } }));
+    rows.forEach((row, r) => (row.values||[]).forEach((v, c) => { if(v && v.formattedValue != null && v.formattedValue !== ''){ ws[SHEETS_X.utils.encode_cell({r,c})] = { w:String(v.formattedValue), bg: sheetsBg(v) }; maxR = Math.max(maxR, r); maxC = Math.max(maxC, c); } }));
     ws['!ref'] = 'A1:' + SHEETS_X.utils.encode_cell({ r:maxR, c:Math.max(maxC, 8) });
     wb.SheetNames.push(name); wb.Sheets[name] = ws;
   });
@@ -3395,7 +3408,7 @@ function derivUploadPicker(){
     DRV.busy = true; DRV.err = ''; schedule();
     try {
       const X = await loadXLSX();
-      const weeks = parseDerivWorkbook(X, X.read(new Uint8Array(await f.arrayBuffer()), { type:'array' }));
+      const weeks = parseDerivWorkbook(X, X.read(new Uint8Array(await f.arrayBuffer()), { type:'array', cellStyles:true }));
       if(!weeks.length) throw { heb:'לא נמצאו שבועות בקובץ — ייתכן שהמבנה שלו שונה.' };
       const ch = await saveDerivWeeks(weeks, { title:f.name, by:nameOf(S.me.id) }, true);
       toast(ch ? 'הנגזרות עודכנו מהקובץ' : 'הקובץ זהה לגרסה הקיימת');
@@ -3429,7 +3442,7 @@ function derivWeekItems(w, comp){
     const title = role ? it.text.replace(role.raw,'').replace(/\s{2,}/g,' ').trim() : it.text;
     const days = (it.days||[]).slice().sort((a,b)=>DAY_ORDER.indexOf(a)-DAY_ORDER.indexOf(b));
     return { key: hkey(`${w.n}|${it.cat}|${it.text}|${(it.days||[]).join(',')}`), cat:it.cat, catRow:catRow[it.cat], text:it.text, title, role, notes, days,
-      company: shared || !!role };
+      company: shared || !!role, color: (w.catColors || {})[it.cat] || '' };
   }).sort((a,b) => a.catRow-b.catRow || DAY_ORDER.indexOf(a.days[0]) - DAY_ORDER.indexOf(b.days[0]));
 }
 const derivWeeks = () => { const src = UI.arc ? ((S.archives[UI.arc]||{}).deriv || {}) : (S.deriv || {}); return (src.weeks || []).slice().sort((a,b)=>(a.n||0)-(b.n||0)); };
@@ -3582,7 +3595,8 @@ function parseDerivWorkbook(X, wb){
     for(let r=7; r<=rng.e.r; r++){ const v = val(r,7); if(v){ const m = mAt(r,7); cats.push({ cat:v, r0:r, r1: m ? m.e.r : r }); } }
     if(!cats.length) return;
     const nRaw = parseInt(val(1,0), 10);
-    const week = { sheet:sn, name:val(0,0), n: isNaN(nRaw) ? idx : nRaw, dates:{}, holidays:{}, notes: val(7,8), items:[] };
+    const week = { sheet:sn, name:val(0,0), n: isNaN(nRaw) ? idx : nRaw, dates:{}, holidays:{}, notes: val(7,8), items:[], catColors:{} };
+    cats.forEach(({cat, r0}) => { const cell = ws[X.utils.encode_cell({ r:r0, c:7 })]; const col = (cell && (cell.bg || xlsxBg(cell))) || ''; if(col) week.catColors[cat] = col; });
     for(let c=0;c<7;c++){ week.dates[DAYS[c]] = val(4,c); const ho = val(6,c); if(ho) week.holidays[DAYS[c]] = ho; }
     cats.forEach(({cat,r0,r1}) => { for(let r=r0;r<=r1;r++) for(let c=0;c<7;c++){
       const t = val(r,c); if(!t) continue;
@@ -3614,7 +3628,7 @@ async function syncDeriv(force){
   DRV.busy = true; DRV.err = ''; schedule();
   try {
     const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(fileId)
-      + '?includeGridData=true&fields=' + encodeURIComponent('properties.title,sheets(properties.title,merges,data.rowData.values.formattedValue)')
+      + '?includeGridData=true&fields=' + encodeURIComponent('properties.title,sheets(properties.title,merges,data.rowData.values(formattedValue,effectiveFormat.backgroundColor))')
       + '&key=' + encodeURIComponent(key);
     const r = await fetch(url); const j = await r.json().catch(() => ({}));
     if(!r.ok){
@@ -3761,6 +3775,9 @@ const drvHideDone = () => { if(UI.drvHide == null){ try { UI.drvHide = localStor
 function drvHideSeg(){
   return segmented([{id:'show',label:'הצגת המסומנות'},{id:'hide',label:'הסתרת המסומנות'}], drvHideDone() ? 'hide' : 'show', v => { UI.drvHide = v === 'hide'; try { localStorage.setItem('segel-drv-hide', UI.drvHide ? '1' : '0'); } catch(_){} render(); });
 }
+// צבע הקטגוריה מקובץ ה-Sheets, בגרסה עמומה לרקע המשימה
+const catTint = (col, a) => col ? col + (a || '2e') : '';
+const catStyle = col => col ? { background: catTint(col), boxShadow: `inset -4px 0 0 ${col}` } : {};
 function derivMine(w){
   const me = S.me.id, m = meM() || {}, comp = m.company || '';
   if(!comp) return h('div',{class:'card'}, empty('כדי לראות את הנגזרות צריך להגדיר פלוגה בפרטים האישיים שלך.','user'), h('div',{style:{textAlign:'center',paddingBottom:'16px'}}, h('button',{class:'btn primary sm',onclick:()=>memberModal(me)},'עדכון הפרטים שלי')));
@@ -3774,7 +3791,7 @@ function derivMine(w){
     DAY_ORDER.forEach(day => { const its = items.filter(it => !allWeek(it) && it.days[0] === day); if(!its.length) return;
       const dt = weekDate(w, day); const isToday = dt && dt.getTime() === parseLocal(todayStr()).getTime();
       groups.push({ cat: day + ((w.dates||{})[day] ? ' · ' + w.dates[day] : '') + (isToday ? ' · היום' : ''), today:isToday, items:its }); });
-  } else items.forEach(it => { const g = groups[groups.length-1]; if(g && g.cat===it.cat) g.items.push(it); else groups.push({ cat:it.cat, items:[it] }); });
+  } else items.forEach(it => { const g = groups[groups.length-1]; if(g && g.cat===it.cat) g.items.push(it); else groups.push({ cat:it.cat, color:it.color, items:[it] }); });
   const groupSeg = segmented([{id:'cat',label:'לפי קטגוריות'},{id:'day',label:'לפי ימים'}], byDay ? 'day' : 'cat', v => { UI.drvGroup = v; try { localStorage.setItem('segel-drv-group', v); } catch(_){} render(); });
   const hide = drvHideDone();
   const visibleOf = g => hide ? g.items.filter(i => !drvState(i, w.n, comp, me)) : g.items;
@@ -3782,7 +3799,7 @@ function derivMine(w){
     const st = drvState(it, w.n, comp, me);
     const holders = it.role ? roleHolders(it, comp) : [];
     const can = it.company ? true : true;
-    return h('div',{class:'mt-row'+(st?' done':'')},
+    return h('div',{class:'mt-row'+(st?' done':''), style: catStyle(it.color)},
       doneBox(!!st, !can, v => drvToggle(it, w.n, comp, me, v)),
       h('div',{class:'li-main',style:{cursor:'default'}},
         h('div',{class:'li-title'}, emphText(it.title)),
@@ -3800,7 +3817,7 @@ function derivMine(w){
       h('div',{class:'card-body',style:{paddingBottom:'6px',display:'flex',alignItems:'center',gap:'12px',flexWrap:'wrap'}}, h('div',{class:'progress',style:{flex:'1 1 200px'}}, h('i',{style:{width:pctOf(doneN,items.length)+'%'}})), groupSeg, drvHideSeg()),
       m.position!=='מפק״ץ' ? h('div',{class:'xs muted',style:{padding:'0 16px 8px'}}, 'מוצגות המשימות הפלוגתיות. המשימות האישיות מופיעות אצל המפק״צים.') : null,
       canAssignDeriv(comp) ? h('div',{class:'xs muted',style:{padding:'0 16px 8px'}}, icon('users',12), ' אפשר לשייך כל משימה ידנית בכפתור ', icon('users',12), ' — לכל הסגל, לכל מפק״ץ בנפרד או לאיש סגל אחד. את כל משימות השבוע (כולל האישיות) תמצאו ב״בקרה פלוגתית״.') : null,
-      h('div',{class:'card-body flush'}, groups.length ? (() => { const gs = groups.filter(g => visibleOf(g).length); return gs.length ? gs.map(g => [ h('div',{class:'sub-head' + (g.today ? ' drv-today' : '')}, g.cat, h('span',{class:'count gray'}, g.items.filter(i=>drvState(i,w.n,comp,me)).length + '/' + g.items.length)), visibleOf(g).map(row) ]) : empty('כל המשימות של השבוע סומנו כבוצעו ✓','check'); })() : empty('אין משימות בשבוע הזה','check'))));
+      h('div',{class:'card-body flush'}, groups.length ? (() => { const gs = groups.filter(g => visibleOf(g).length); return gs.length ? gs.map(g => [ h('div',{class:'sub-head' + (g.today ? ' drv-today' : ''), style: g.color ? { background: catTint(g.color, '66') } : null}, g.cat, h('span',{class:'count gray'}, g.items.filter(i=>drvState(i,w.n,comp,me)).length + '/' + g.items.length)), visibleOf(g).map(row) ]) : empty('כל המשימות של השבוע סומנו כבוצעו ✓','check'); })() : empty('אין משימות בשבוע הזה','check'))));
 }
 function compStatsScope(comp, w, weeks){
   const f = UI.drv;
@@ -3854,7 +3871,7 @@ function derivCompany(w, weeks){
   };
   const matrix = items.length && mfs.length ? card('משימות השבוע לפי מפק״ץ — שבוע ' + w.n,'table', [drvHideSeg()], h('div',{class:'mgrid-wrap'}, mItems.length ? h('table',{class:'mgrid'},
     h('thead',null, h('tr',null, h('th',{class:'namecol'},'משימה'), mfs.map(m => h('th',null, nameOf(m.id))))),
-    h('tbody',null, mItems.map(it => h('tr',null, h('td',{class:'namecol',style:{fontWeight:500,fontSize:'13px'}}, h('div',{style:{display:'flex',gap:'4px',alignItems:'flex-start'}}, h('div',{style:{flex:1}}, emphText(it.title)), asgBtn(it, w, comp)), h('div',{class:'xs muted'}, it.cat + ' · ' + daysLabel(w, it.days))),
+    h('tbody',null, mItems.map(it => h('tr',null, h('td',{class:'namecol',style:Object.assign({fontWeight:500,fontSize:'13px'}, it.color ? { background:`linear-gradient(${catTint(it.color)},${catTint(it.color)}),#fff`, boxShadow:`inset -4px 0 0 ${it.color}` } : {})}, h('div',{style:{display:'flex',gap:'4px',alignItems:'flex-start'}}, h('div',{style:{flex:1}}, emphText(it.title)), asgBtn(it, w, comp)), h('div',{class:'xs muted'}, it.cat + ' · ' + daysLabel(w, it.days))),
       it.company ? mergedCell(it) : mfs.map(m => { const st = drvState(it, w.n, comp, m.id); return h('td',null, h('div',{class:'mcell '+(st?'done':''), style:{cursor:'default'}, title: st ? 'בוצע ' + fmtTs(st.at) : 'טרם בוצע'}, st ? h('b',null,'✓') : h('span',null,'—'))); })))),
     h('tfoot',null, h('tr',null, h('td',{class:'namecol'},'בוצע (אישיות)'), mfs.map(m => { const d = persItems.filter(i=>drvState(i,w.n,comp,m.id)).length; return h('td',null, `${d}/${persItems.length}`); }))))
     : empty('כל המשימות של השבוע סומנו כבוצעו ✓','check')))
