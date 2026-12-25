@@ -41,7 +41,7 @@ const dnum = (y, m, d) => Date.UTC(y, m - 1, d) / 864e5;
 export const todayIL = () => new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Jerusalem' }).format(new Date());
 export const weekdayIL = () => new Intl.DateTimeFormat('en-US', { timeZone:'Asia/Jerusalem', weekday:'short' }).format(new Date());
 
-export function makeDeriv({ weeks, members, drv, cohorts, today }){
+export function makeDeriv({ weeks, members, drv, cohorts, today, customs }){
   const [ty, tm, td] = today.split('-').map(Number);
   const T = dnum(ty, tm, td);
   const coh = cohorts || {};
@@ -61,14 +61,24 @@ export function makeDeriv({ weeks, members, drv, cohorts, today }){
     for(const y of [ty - 1, ty, ty + 1]){ const v = dnum(y, +m[2], +m[1]); if(best === null || Math.abs(v - T) < Math.abs(best - T)) best = v; }
     return best;
   }
+  // נגזרות שנוספו באתר (drvCustom) — כמו customsFor / customItem ב-index.html
+  const curCoh = coh.current || 'alon6', legacy = coh.legacy || 'alon6';
+  function customItems(w, comp){
+    return (customs || []).filter(c => (c.cohort || legacy) === curCoh && +c.n === +w.n && (c.scope === 'battalion' || c.company === comp)).map(c => ({
+      key: 'x_' + c.id, cat: c.cat || 'נוסף באתר', title: c.title,
+      days: (c.days || []).slice().sort((a, b) => DAY_ORDER.indexOf(a) - DAY_ORDER.indexOf(b)),
+      role: c.scope === 'me' ? { type:'one', uid:c.uid } : null, company: c.scope === 'me' ? true : c.mode !== 'each' }));
+  }
   function items(w, comp){
     const A = ((drv[asgDoc(comp, w.n)] || {}).items) || {};
-    return baseItems(w).map(it => {
-      const a = A[it.key]; if(!a || !a.mode) return it;
+    return [...baseItems(w), ...customItems(w, comp)].map(it => {
+      const a = A[it.key]; if(!a || !(a.mode || a.title || a.days)) return it;
       const o = Object.assign({}, it);
       if(a.mode === 'all'){ o.company = true; o.role = null; }
       else if(a.mode === 'each'){ o.company = false; o.role = null; }
       else if(a.mode === 'one' && a.uid){ o.company = true; o.role = { type:'one', uid:a.uid }; }
+      if(a.title) o.title = a.title;                                   // עריכה פלוגתית של כותרת
+      if(Array.isArray(a.days) && a.days.length) o.days = a.days.slice().sort((x, y) => DAY_ORDER.indexOf(x) - DAY_ORDER.indexOf(y));
       return o;
     });
   }

@@ -101,12 +101,13 @@ async function main(){
 const short = (t, n = 38) => t.length > n ? t.slice(0, n - 1) + '…' : t;
 async function derivNotifications(onlyEmail){
   if(!onlyEmail && weekdayIL() === 'Sat'){ console.log('שבת — בלי התראות נגזרות'); return; }
-  const [src, coh, cfg, memQ, drvQ] = await Promise.all([db.doc('deriv/source').get(), db.doc('app/cohorts').get(), db.doc('app/config').get(), db.collection('members').get(), db.collection('drv').get()]);
+  const [src, coh, cfg, memQ, drvQ, cusQ] = await Promise.all([db.doc('deriv/source').get(), db.doc('app/cohorts').get(), db.doc('app/config').get(), db.collection('members').get(), db.collection('drv').get(), db.collection('drvCustom').get()]);
   const weeks = src.exists ? (src.data().weeks || []) : [];
   if(!weeks.length){ console.log('אין נגזרות — מדלג'); return; }
   const members = {}; memQ.docs.forEach(d => { members[d.id] = d.data(); });
   const drv = {}; drvQ.docs.forEach(d => { drv[d.id] = d.data(); });
-  const D = makeDeriv({ weeks, members, drv, cohorts: coh.exists ? coh.data() : null, today });
+  const customs = cusQ.docs.map(d => Object.assign({ id: d.id }, d.data()));
+  const D = makeDeriv({ weeks, members, drv, cohorts: coh.exists ? coh.data() : null, today, customs });
   if(!D.cur){ console.log('היום לא בתוך אף שבוע בקובץ הנגזרות — מדלג'); return; }
   const nm = id => (members[id] || {}).name || '';
   const comps = [...new Set([...(((cfg.exists && cfg.data().companies) || [])), ...Object.values(members).map(m => m.company).filter(Boolean)])];
