@@ -1,0 +1,31 @@
+name: Segel Alon update notifications
+
+# שולח התראות על עדכונים (משימה חדשה, עדכון/סיכום/קובץ בנע״ת, בקשת העברה ברס״פיה).
+# GitHub מריץ כל ~10 דקות (לפעמים באיחור של כמה דקות — זה תקין).
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: updates
+  cancel-in-progress: false
+
+jobs:
+  updates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install
+        working-directory: notify
+        run: npm install --no-audit --no-fund
+      - name: Send queued updates
+        working-directory: notify
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          SITE_URL: ${{ vars.SITE_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
+          MODE: queue
+        run: node send.mjs
