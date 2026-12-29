@@ -12,6 +12,15 @@ const fcm = admin.messaging();
 const SITE = (u => u ? u.replace(/\/?$/, '/') : '')((process.env.SITE_URL || '').trim());
 const TEST_EMAIL = (process.env.TEST_EMAIL || '').trim().toLowerCase();
 const DRY = process.env.DRY_RUN === '1';
+const MODE = (process.env.MODE || 'daily').trim();   // daily = תזכורות בוקר · queue = עדכונים מהתור (כל ~10 דקות)
+
+// העדפות התראה של כל איש סגל (נבחרות בפעמון באתר). ברירת מחדל: הכול פעיל.
+let PREFS = null;
+async function prefs(){
+  if(!PREFS){ PREFS = {}; (await db.collection('members').get()).docs.forEach(d => { PREFS[d.id] = (d.data().notif) || {}; }); }
+  return PREFS;
+}
+const wants = async (uid, type) => ((await prefs())[uid] || {})[type] !== false;
 
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());   // YYYY-MM-DD
 const dayNum = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
@@ -68,6 +77,7 @@ async function main(){
     const logId = `${d.id}_${kind}_${String(b.due).slice(0, 10)}`;
     if((await db.doc('notifLog/' + logId).get()).exists) continue;     // כבר נשלח
     for(const m of b.assignees){
+      if(!(await wants(m, 'due'))) continue;
       if(!perMember.has(m)) perMember.set(m, []);
       perMember.get(m).push({ b, kind, logId });
     }
@@ -127,6 +137,7 @@ async function derivNotifications(onlyEmail){
   let sent = 0;
   for(const [uid, m] of Object.entries(members)){
     if(onlyEmail && String(m.email || '').toLowerCase() !== onlyEmail) continue;
+    if((m.notif || {}).deriv === false) continue;
     let title = null, body = null, kind = null;
     if(m.position === 'מפק״ץ' && m.company){
       const o = D.openFor(uid); const n = o.today.length + o.late.length;
@@ -173,6 +184,7 @@ async function profileNotifications(onlyEmail){
   for(const d of memQ.docs){
     const m = d.data();
     if(onlyEmail && String(m.email || '').toLowerCase() !== onlyEmail) continue;
+    if((m.notif || {}).profile === false) continue;
     const miss = profileMissing(m); if(!miss.length) continue;
     const logId = `prof_${d.id}_${today}`;
     if(!onlyEmail && (await db.doc('notifLog/' + logId).get()).exists) continue;
@@ -184,7 +196,40 @@ async function profileNotifications(onlyEmail){
   console.log(`פרופיל: ${sent} תזכורות נשלחו.`);
 }
 
+// ---------- עדכונים מהתור (משימות, נע״תים, רס״פיות) ----------
+async function queueNotifications(){
+  const q = await db.collection('notifQueue').orderBy('at').limit(400).get();
+  if(q.empty){ console.log('התור ריק'); return; }
+  const per = new Map();   // איש סגל ← [{type,title,body,page}]
+  for(const d of q.docs){
+    const x = d.data();
+    if(Date.now() - (x.at || 0) < 2 * 864e5){          // לא שולחים עדכונים בני יותר מיומיים
+      for(const uid of (Array.isArray(x.to) ? x.to : [])){
+        if(uid === x.by || !(await wants(uid, x.type || 'forum'))) continue;
+        if(!per.has(uid)) per.set(uid, []);
+        per.get(uid).push(x);
+      }
+    }
+  }
+  let sent = 0;
+  for(const [uid, items] of per){
+    const tokens = await tokensOf('member', uid);
+    if(!tokens.length) continue;
+    if(items.length <= 3){
+      for(const x of items) sent += await send(tokens, x.title, x.body, 'segel-' + (x.type || 'upd') + '-' + (x.at || 0), x.page);
+    } else {
+      const pages = [...new Set(items.map(x => x.page))];
+      sent += await send(tokens, `${items.length} עדכונים חדשים באתר הסגל`,
+        items.slice(0, 4).map(x => '• ' + x.title).join('\n') + (items.length > 4 ? `\n+ עוד ${items.length - 4}` : ''),
+        'segel-updates', pages.length === 1 ? pages[0] : 'general');
+    }
+  }
+  if(!DRY){ const batch = db.batch(); q.docs.forEach(d => batch.delete(d.ref)); await batch.commit(); }
+  console.log(`תור: ${q.size} עדכונים, ${per.size} נמענים, ${sent} התראות נשלחו.`);
+}
+
 async function all(){
+  if(MODE === 'queue' && !TEST_EMAIL){ await queueNotifications(); return; }
   await main();
   if(!TEST_EMAIL){ await derivNotifications(null); await profileNotifications(null); }
 }
