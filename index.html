@@ -222,15 +222,32 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .tbl td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
 .tbl tr.click{cursor:pointer}.tbl tr.click:hover td{background:var(--soft)}
 .tbl-wrap{overflow-x:auto}
+.notif-prefs{border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:8px}
+.notif-pref{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.notif-pref input{margin-top:4px;width:18px;height:18px;accent-color:var(--brand)}
+.qbar{padding:12px 16px;border-bottom:1px solid var(--line);background:linear-gradient(#fbfaf6,#fff)}
+.qb-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.qb-row > svg{color:var(--brand);flex:none}
+.qb-row .input.grow{flex:1 1 220px;font-size:15px}
+.qb-opts{margin-top:8px;gap:6px}
+.qb-chips{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.qb-date{width:auto;padding:0 8px;font-size:13px;height:32px;line-height:30px}
+.qbar select.input.qb-who{width:auto;max-width:210px;padding:0 8px;font-size:13px;height:32px;line-height:30px}
+.sub-head.late-head{color:var(--danger)}
+details.more-details{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--soft)}
+details.more-details > summary{cursor:pointer;font-weight:700;color:var(--brand);font-size:14px}
+.task-row .li-main{cursor:pointer}
 .hero-side{display:flex;flex-direction:column;gap:10px;align-items:stretch}
-.drv-home{display:block;text-decoration:none;color:inherit;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:10px 14px;min-width:230px;transition:background .15s}
-.drv-home:hover{background:rgba(255,255,255,.2)}
-.drv-home-top{display:flex;align-items:center;gap:6px;margin-bottom:8px}
-.drv-home-go{font-size:12.5px;font-weight:700;opacity:.9}
-.drv-home-st{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:13px}
-.drv-pill{background:rgba(255,255,255,.2);border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700}
-.drv-pill.red{background:#c0392b;color:#fff}
-.drv-pill.ok{background:rgba(143,209,158,.35)}
+.drv-home{display:block;text-decoration:none;color:inherit;background:var(--card);border:2px solid var(--brand);border-radius:16px;padding:14px 18px;margin:-6px 0 18px;box-shadow:var(--shadow);transition:transform .12s,box-shadow .12s}
+.drv-home:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(31,74,53,.18)}
+.drv-home-top{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:18px;color:var(--brand)}
+.drv-home-top svg{width:22px;height:22px}
+.drv-home-top .xs{font-size:13px;color:var(--muted)}
+.drv-home-go{font-size:14px;font-weight:800;background:var(--brand);color:#fff;border-radius:10px;padding:8px 16px}
+.drv-home-st{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:15px}
+.drv-pill{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:13.5px;font-weight:700}
+.drv-pill.red{background:#c0392b;border-color:#c0392b;color:#fff}
+.drv-pill.ok{background:#e3f1e6;border-color:#cfe5d4;color:#1f6b3a}
 .sub-head.drv-today{background:var(--brand-soft);color:var(--brand)}
 .input.missing{border-color:var(--warn);background:var(--warn-soft)}
 .me-chip .prof-dot{width:9px;height:9px;border-radius:50%;background:#f0b64b;display:inline-block;box-shadow:0 0 0 2px rgba(255,255,255,.6)}
@@ -744,7 +761,7 @@ const TEAM_ONLY_DEFAULT = ['overview','bom','summaries'];
 const SECTION_TYPES = {
   overview:  { label:'תמונת מצב',        desc:'התקדמות בו״ם ונתונים מרכזיים', single:true },
   team:      { label:'צוות הנע״ת',        desc:'מובילים ומשויכים', single:true },
-  bom:       { label:'טבלת בו״ם',         desc:'בקרה ומעקב משימות', single:true },
+  bom:       { label:'משימות הנע״ת (בו״ם)', desc:'טבלת בקרה ומעקב של משימות הנע״ת', single:true },
   summaries: { label:'סיכומי דיון',       desc:'מסמכי סיכום ותקצירים', single:true },
   files:     { label:'קבצים',             desc:'קבצים, קישורים ותיקיות', single:true },
   filebox:   { label:'מאגר קבצים ותיקיות', desc:'אזור קבצים נוסף עם תיקיות — למשל פתוח לצפייה לכולם' },
@@ -758,7 +775,7 @@ const SECTION_TYPES = {
   raspia:    { label:'רס״פיות — מלאי ציוד',  desc:'מלאי ציוד לכל פלוגה, תקין/תקול, והעברות בין פלוגות', single:true },
 };
 // מופעי חניכה רשמיים. exp = אפשר לציין איזו התנסות
-const MENTOR_EVENTS = [
+const MENTOR_BASE = [
   { id:'open',     label:'שיחת פתיחה' },
   { id:'goals1',   label:'שיחת יעדים ראשונה' },
   { id:'exp1',     label:'הורדת התנסות 1' },
@@ -778,6 +795,19 @@ const MENTOR_EVENTS = [
   { id:'endEval',  label:'חוו״ד סוף' },
   { id:'endSocio', label:'סוציומטרי סוף' },
 ];
+// עמודות נוספות שהסגל הוסיף לטבלת החניכה (app/config → mentorCols: [{id,label,after}]) — המערך מתעדכן במקום
+const MENTOR_EVENTS = MENTOR_BASE.slice();
+function rebuildMentorEvents(){
+  const list = MENTOR_BASE.slice();
+  ((S.config && S.config.mentorCols) || []).forEach(c => {
+    if(!c || !c.id || !c.label) return;
+    let i = c.after === '__start' ? 0 : list.findIndex(e => e.id === c.after) + 1;
+    if(c.after !== '__start' && i <= 0) i = list.length;
+    const g = EXP_GROUP_OF[c.after]; if(g){ const last = g.events[g.events.length-1].id; i = list.findIndex(e => e.id === last) + 1; }
+    list.splice(i, 0, { id:c.id, label:c.label, custom:true });
+  });
+  MENTOR_EVENTS.splice(0, MENTOR_EVENTS.length, ...list);
+}
 // התנסויות: כל התנסות מאגדת ה״ה + א״ת + משוב, ולכל צוער נרשם מה ההתנסות וסוגה
 const EXP_TYPES = [
   { id:'teach',  label:'הדרכתית', color:'#2f63a0', soft:'#e4ecf7' },
@@ -1131,8 +1161,8 @@ function subscribeAll(onFirst){
     schedule();
   }, err => { console.warn('members', err); S.membersFinal=true; S.dbErr=err.code; onFirst(); schedule(); });
   listen('nets', arr => { const m={}; arr.forEach(x=>m[x.id]=x); S.nets=m; });
-  S.db.doc('app/config').onSnapshot(s => { S.config = s.exists ? s.data() : {}; schedule(); }, e=>console.warn(e));
-  listen('tasks', arr => S.tasks = arr);
+  S.db.doc('app/config').onSnapshot(s => { S.config = s.exists ? s.data() : {}; rebuildMentorEvents(); schedule(); }, e=>console.warn(e));
+  listen('tasks', arr => { S.tasks = arr; setTimeout(migrateOldTasks, 2500); });
   listen('bom', arr => S.bom = arr);
   listen('files', arr => S.files = arr);
   listen('posts', arr => S.posts = arr);
@@ -1232,10 +1262,10 @@ function navItem(route, label, ic, extra, cls){
 function sidebar(){
   const me = S.me.id, today = todayStr(), week = addDays(today,7);
   const reqCount = Object.keys(S.requests).filter(id=>!S.members[id]).length;
-  const myWeek = S.tasks.filter(t => (t.assignees||[]).includes(me) && (t.end||t.start||'') >= nowStr() && (t.start||'').slice(0,10) <= week).length;
+  const myWeek = S.bom.filter(b => b.status!=='done' && (b.assignees||[]).includes(me) && b.due && daysUntil(b.due) <= 7).length;
   return h('aside',{class:'sidebar'+(UI.drawer?' open':'')},
     navItem('general','כללי', icon('home')),
-    navItem('tasks','משימות', icon('cal'), myWeek ? h('span',{class:'count gray'},myWeek) : null),
+    navItem('tasks','משימות', icon('check'), myWeek ? h('span',{class:'count'+(S.bom.some(b => (b.assignees||[]).includes(me) && isOverdue(b)) ? ' red' : ' gray')},myWeek) : null),
     navItem('mentoring','מעקב חניכה', icon('grad')),
     (() => { const d = derivMySummary(); return navItem('deriv','נגזרות הדרכה', icon('check'), d && (d.late || d.today) ? h('span',{class:'count'+(d.late?' red':' gray'), title: d.late ? `${d.late} באיחור` : `${d.today} להיום`}, d.late + d.today) : null); })(),
     navItem('archive','ארכיון מחזורים', icon('folder')),
@@ -1277,7 +1307,7 @@ function generalView(){
       h('h1',null,'שלום, ', first),
       h('p',null, fmtLong(today)),
       myNets.length ? h('div',{class:'chips',style:{marginTop:'10px'}}, myNets.map(n => h('a',{class:'net-tag',href:'#net-'+n.id}, h('i',{style:{background:n.color}}), n.name, ' · ', LEVEL_LABEL[netLevel(me,n.id)] || 'מוביל'))) : h('p',{class:'small'}, 'עדיין לא שויכת לנע״ת.')),
-    h('div',{class:'hero-side'}, cohortCard(), derivHomeCard()));
+    cohortCard());
 
   const kpis = h('div',{class:'kpis'},
     h('div',{class:'kpi amber'}, h('div',{class:'kpi-num'}, myBom.length), h('div',{class:'kpi-label'}, 'משימות פתוחות שלי')),
@@ -1287,7 +1317,7 @@ function generalView(){
 
   const ctx = { editable:true, manage:isAdmin() };
   maybePromptProfile();
-  return h('div',null, hero, profileBanner(), pushNudge(), kpis,
+  return h('div',null, hero, derivHomeCard(), profileBanner(), pushNudge(), kpis,
     myTasksCard(),
     postsSection(),
     summariesSection('general', ctx),
@@ -1307,7 +1337,7 @@ async function pushModal(){
   const P = window.__push; if(!P) return;
   const body = h('div',{class:'form'}, h('p',{class:'muted'},'בודק…'));
   const close = openModal({ title:'התראות לטלפון', body, footer:[ h('button',{class:'btn ghost',onclick:()=>close()},'סגירה') ] });
-  const intro = h('p',null,'תקבלו התראה על משימות שאתם אחראים עליהן: ', h('b',null,'יומיים לפני התג״ב, יום לפני, בבוקר של יום התג״ב'), ', ואם התג״ב עבר והמשימה עדיין לא סומנה כבוצעה.', h('br'), h('b',null,'נגזרות הדרכה: '), 'מפק״צים מקבלים את הנגזרות שלהם שעוד לא בוצעו (של היום ובאיחור). מ״פים מקבלים את הסטטוס הפלוגתי וההתקדמות מאתמול, ומג״ד/סמג״ד את הסטטוס הגדודי.', h('br'), 'ההתראות נשלחות פעם ביום, בבוקר (נגזרות — לא בשבת).');
+  const intro = h('p',null,'התראות לטלפון על מה שרלוונטי אליך: ', h('b',null,'משימה חדשה שהוטלה עליך'), ', ', h('b',null,'תג״ב שמתקרב'), ' (יומיים לפני, יום לפני, ביום עצמו ובאיחור), ', h('b',null,'עדכונים בנע״תים שלך'), ' (עדכון בלוח, סיכום דיון או קובץ חדש), ', h('b',null,'נגזרות הדרכה'), ' ועוד.', h('br'), 'עדכונים נשלחים תוך כ-10 דקות; תזכורות תג״ב ונגזרות — כל בוקר. אחרי ההפעלה אפשר לבחור כאן בדיוק על מה לקבל התראות.');
   const draw = async () => {
     const parts = [intro];
     const sup = await P.supported();
@@ -1327,7 +1357,16 @@ async function pushModal(){
       t.onclick = async () => { try { await P.test(); } catch(e){ toast('הבדיקה נכשלה: ' + ((e && e.message) || e), 'err'); } };
       const off = h('button',{class:'btn ghost',type:'button'}, 'כיבוי במכשיר הזה');
       off.onclick = async () => { off.disabled = true; await P.disable(); toast('ההתראות כובו במכשיר הזה'); render(); draw(); };
-      parts.push(h('div',{class:'notice',style:{background:'#e8f1ea'}}, '✓ ההתראות פעילות במכשיר הזה.'), h('div',{style:{display:'flex',gap:'8px',flexWrap:'wrap'}}, t, off),
+      const mine = (meM() || {}).notif || {};
+      const prefs = h('div',{class:'notif-prefs'}, h('div',{style:{fontWeight:800,marginBottom:'4px'}}, 'על מה לקבל התראות?'),
+        NOTIF_TYPES.map(nt => h('label',{class:'notif-pref'},
+          h('input',{type:'checkbox', checked: mine[nt.id] !== false, onchange: async e => {
+            const v = e.target.checked; e.target.disabled = true;
+            await act(S.db.doc('members/' + S.me.id).update({ notif:{ [nt.id]: v } }), v ? `התראות ״${nt.label}״ הופעלו` : `התראות ״${nt.label}״ כובו`);
+            e.target.disabled = false; }}),
+          h('div',null, h('b',null, nt.label), h('div',{class:'xs muted'}, nt.desc)))),
+        h('div',{class:'xs muted'}, 'ההגדרה חלה על כל המכשירים שלך.'));
+      parts.push(h('div',{class:'notice',style:{background:'#e8f1ea'}}, '✓ ההתראות פעילות במכשיר הזה.'), prefs, h('div',{style:{display:'flex',gap:'8px',flexWrap:'wrap'}}, t, off),
         h('div',{class:'small muted'}, 'רוצים התראות גם במכשיר נוסף? נכנסים לאתר ממנו ומפעילים גם שם.'));
     }
     else {
@@ -1343,59 +1382,15 @@ async function pushModal(){
   draw();
 }
 function myTasksCard(){
-  const me = S.me.id, now = nowStr(), week = addDays(todayStr(),7);
-  const f = UI.home || (UI.home = { scope:'mine', status:'open', tag:'' });
-  let pool = f.scope==='mine' ? S.bom.filter(b => (b.assignees||[]).includes(me)) : S.bom.filter(b => b.net==='general');
-  const tagsHere = [...new Set(pool.flatMap(b => b.tags||[]))].sort((a,b)=>a.localeCompare(b,'he'));
-  if(f.tag && !tagsHere.includes(f.tag)) f.tag = '';
-  if(f.tag) pool = pool.filter(b => (b.tags||[]).includes(f.tag));
-  const openN = pool.filter(b => b.status!=='done').length, lateN = pool.filter(isOverdue).length, doneN = pool.length - openN;
-  let items = f.status==='open' ? pool.filter(b => b.status!=='done') : f.status==='done' ? pool.filter(b => b.status==='done') : pool.slice();
-  items.sort(byDue);
-  if(f.status==='done') items.sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
-  const events = S.tasks.filter(t => (t.assignees||[]).includes(me) && (t.end||t.start||'') >= now && (t.start||'').slice(0,10) <= week)
-    .sort((a,b)=>(a.start||'').localeCompare(b.start||''));
-
-  const row = b => {
-    const done = b.status==='done', can = canEditBom(b);
-    const others = (b.assignees||[]).filter(x => x!==me);
-    return h('div',{class:'mt-row'+(done?' done':'')+(isOverdue(b)?' late':'')},
-      doneBox(done, !can, v => toggleBomDone(b, v)),
-      h('div',{class:'li-main', onclick:()=>{ if(can) bomModal(b.net, b, { home:true }); }},
-        h('div',{class:'li-title'}, b.title),
-        h('div',{class:'chips',style:{marginTop:'4px',alignItems:'center'}},
-          b.net!=='general' && NET_BY_ID[b.net] ? netTag(NET_BY_ID[b.net]) : null,
-          (b.tags||[]).map(tagEl),
-          b.due || !done ? dueBadge(b) : null,
-          (b.status==='stuck' || b.status==='progress') ? h('span',{class:'status-pill st-'+b.status,style:{fontSize:'12px',padding:'1px 9px'}}, STATUS_LABEL[b.status]) : null,
-          f.scope==='all' && !(b.assignees||[]).includes(me) ? h('span',{class:'xs muted'}, (b.assignees||[]).length ? (b.assignees||[]).map(nameOf).join(', ') : 'לא שויך')
-            : others.length ? h('span',{class:'xs muted'}, 'יחד עם ' + others.map(nameOf).join(', ')) : null),
-        b.notes ? h('div',{class:'note'}, b.notes) : null));
-  };
-  const evRow = t => {
-    const done = !!(t.doneBy && t.doneBy[me]);
-    return h('div',{class:'mt-row'+(done?' done':'')},
-      doneBox(done, false, v => act(S.db.doc('tasks/'+t.id).update({ doneBy:{ [me]: v } }))),
-      h('div',{class:'li-main', onclick:()=>go('tasks')},
-        h('div',{class:'li-title'}, t.title),
-        h('div',{class:'chips',style:{marginTop:'4px',alignItems:'center'}},
-          h('span',{class:'tag info'}, icon('clock',12), fmtDay(t.start.slice(0,10)).split(',')[0], ' · ', timeRange(t)),
-          t.net && NET_BY_ID[t.net] ? netTag(NET_BY_ID[t.net]) : null,
-          t.location ? h('span',{class:'xs muted'}, '📍 ' + t.location) : null)));
-  };
-  const tagBar = tagsHere.length ? h('div',{class:'tagpick'},
-    h('button',{type:'button',class:'tagchip'+(f.tag?'':' on'),style:{'--tc':'var(--brand-2)'},onclick:()=>{ f.tag=''; render(); }}, 'כל התגיות'),
-    tagsHere.map(t => h('button',{type:'button',class:'tagchip'+(f.tag===t?' on':''),style:{'--tc':tagColor(t)},onclick:()=>{ f.tag = f.tag===t ? '' : t; render(); }}, t))) : null;
+  const me = S.me.id;
+  const mine = S.bom.filter(b => (b.assignees||[]).includes(me));
+  const open = mine.filter(b => b.status!=='done'), late = open.filter(isOverdue);
+  const recentDone = mine.filter(b => b.status==='done' && b.doneAt && Date.now() - b.doneAt < 3*864e5);
   return card('המשימות שלי','check',
-    [ h('span',{class:'tag'}, openN + ' פתוחות'), lateN ? h('span',{class:'tag err'}, lateN + ' באיחור') : null,
-      h('button',{class:'btn primary sm',onclick:()=>bomModal('general', null, { home:true })}, icon('plus',16),'משימה חדשה') ],
-    h('div',{class:'toolbar'},
-      segmented([{id:'mine',label:'משויכות אליי'},{id:'all',label:'כל המשימות הכלליות'}], f.scope, v=>{ f.scope=v; render(); }),
-      segmented([{id:'open',label:'פתוחות'},{id:'done',label:`בוצעו (${doneN})`},{id:'all',label:'הכל'}], f.status, v=>{ f.status=v; render(); }),
-      tagBar),
-    h('div',{class:'card-body flush'},
-      items.length ? items.map(row) : empty(f.status==='done' ? 'עדיין לא סומנו משימות כבוצעות' : f.tag ? 'אין משימות עם התגית הזו' : 'אין משימות פתוחות 👌','check'),
-      events.length && f.scope==='mine' && f.status!=='done' && !f.tag ? [ h('div',{class:'sub-head'}, icon('cal',15), 'ביומן ב-7 הימים הקרובים', h('span',{style:{flex:1}}), h('a',{href:'#tasks',class:'xs',style:{fontWeight:600}},'לכל המשימות ביומן')), events.map(evRow) ] : null));
+    [ h('span',{class:'tag'}, open.length + ' פתוחות'), late.length ? h('span',{class:'tag err'}, late.length + ' באיחור') : null,
+      h('a',{class:'btn ghost sm',href:'#tasks'}, 'לכל המשימות ←') ],
+    taskQuickBar({ placeholder:'משימה חדשה — כותבים ולוחצים Enter' }),
+    h('div',{class:'card-body flush'}, open.length || recentDone.length ? taskGroups([...open, ...recentDone], { compact:true, limit:5 }) : empty('אין משימות פתוחות 👌 — כתבו למעלה כדי להוסיף','check')));
 }
 function netStats(netId){
   const items = S.bom.filter(b => b.net===netId);
@@ -1415,7 +1410,7 @@ function postsSection(netId, ctx){
   btn.addEventListener('click', async () => {
     const text = ta.value.trim(); if(!text) return;
     btn.disabled = true;
-    if(await act(S.db.collection('posts').add({ net:netId, text, by:S.me.id, at:Date.now(), pinned:false }))) ta.value='';
+    if(await act(S.db.collection('posts').add({ net:netId, text, by:S.me.id, at:Date.now(), pinned:false }))){ ta.value=''; notifyForum(netId, 'עדכון חדש', text.slice(0, 120)); }
     btn.disabled = false;
   });
   return card(ctx.title || (netId==='general' ? 'לוח עדכונים' : 'עדכונים פנימיים'),'chat', null,
@@ -1461,11 +1456,38 @@ function rememberTags(tags){
   if(fresh.length) S.db.doc('app/config').set(Object.assign({}, S.config, { tags:[...lib, ...fresh] })).catch(()=>{});
 }
 const canEditBom = b => b.net==='general' || isAdmin() || inNet(S.me.id, b.net) || (b.assignees||[]).includes(S.me.id);
+/* ---------- התראות על עדכונים ----------
+   הדפדפן של מי שיצר את העדכון רושם בקשה ב-notifQueue (מי צריך לקבל, כותרת, טקסט),
+   ושרת ההתראות (GitHub Actions, כל ~10 דקות) שולח ומוחק. כל משתמש בוחר אילו סוגי התראות לקבל (members.notif). */
+const NOTIF_TYPES = [
+  { id:'tasks',  label:'משימות', desc:'משימה חדשה שהוטלה עליי, ומשימה שיצרתי שסומנה כבוצעה' },
+  { id:'due',    label:'תג״ב מתקרב', desc:'יומיים לפני, יום לפני, ביום עצמו ובאיחור — כל בוקר' },
+  { id:'forum',  label:'עדכונים בנע״תים שלי', desc:'עדכון בלוח, סיכום דיון או קובץ חדש בנע״ת שאני משויך אליו (ובעמוד הכללי)' },
+  { id:'deriv',  label:'נגזרות הדרכה', desc:'מה פתוח אצלי / סטטוס פלוגתי — כל בוקר' },
+  { id:'inv',    label:'רס״פיות', desc:'בקשת העברת ציוד שממתינה לאישור הפלוגה שלי' },
+  { id:'profile',label:'פרופיל חסר', desc:'תזכורת שבועית להשלמת פרטים' },
+];
+const notifOn = (uid, type) => { const n = ((S.members[uid] || {}).notif) || {}; return n[type] !== false; };
+function enqueueNotif(type, to, title, body, page){
+  const rec = [...new Set((to || []).filter(id => id && id !== S.me.id && S.members[id]))];
+  if(!rec.length || UI.arc) return;
+  S.db.collection('notifQueue').doc().set({ type, to:rec, title:String(title).slice(0,120), body:String(body||'').slice(0,300), page:page||'general', by:S.me.id, at:Date.now() }).catch(e => console.warn('notifQueue', e));
+}
+const netAudience = netId => netId === 'general' || !netId ? Object.keys(S.members) : Object.keys(S.members).filter(id => inNet(id, netId) || isLead(id, netId));
+const netLabel = netId => netId === 'general' || !netId ? 'כללי' : (NET_BY_ID[netId] ? 'נע״ת ' + NET_BY_ID[netId].name : '');
+function notifyForum(netId, what, title){
+  enqueueNotif('forum', netAudience(netId), `${what} · ${netLabel(netId)}`, `${title} — ${nameOf(S.me.id)}`, netId === 'general' || !netId ? 'general' : 'net-' + netId);
+}
+function notifyTaskAssigned(b, prev){
+  const fresh = (b.assignees || []).filter(id => !(prev || []).includes(id));
+  enqueueNotif('tasks', fresh, 'משימה חדשה בשבילך', `${b.title}${b.due ? ' · תג״ב ' + fmtDate(b.due) : ''} · מאת ${nameOf(S.me.id)}`, 'tasks');
+}
 function toggleBomDone(b, checked){
   const now = Date.now();
   const data = checked
     ? { status:'done', prevStatus:(b.status && b.status!=='done') ? b.status : 'todo', doneAt:now, doneBy:S.me.id, updatedAt:now, updatedBy:S.me.id }
     : { status:(b.prevStatus && b.prevStatus!=='done') ? b.prevStatus : 'todo', updatedAt:now, updatedBy:S.me.id };
+  if(checked && b.createdBy && b.createdBy !== S.me.id) enqueueNotif('tasks', [b.createdBy], 'משימה שיצרת בוצעה ✓', `${b.title} · סומנה ע״י ${nameOf(S.me.id)}`, 'tasks');
   return act(S.db.doc('bom/'+b.id).update(data), checked ? 'סומן כבוצע ✓' : null);
 }
 function doneBox(checked, disabled, onChange){
@@ -1509,45 +1531,55 @@ function bomSection(netId, ctx, titleOverride){
         ctx.editable ? h('button',{class:'icon-btn',title:'עריכה',onclick:()=>bomModal(netId,b)}, icon('edit',16)) : null,
         ctx.editable && canDel ? h('button',{class:'icon-btn danger',title:'מחיקה',onclick:async()=>{ if(await confirmDialog('מחיקת משימה', `למחוק את "${b.title}" מטבלת הבו״ם?`,'מחיקה',true)) act(S.db.doc('bom/'+b.id).delete(),'נמחק'); }}, icon('trash',16)) : null));
   });
-  return card(titleOverride || 'טבלת בו״ם — בקרה ומעקב','table',
+  return card(titleOverride || 'משימות הנע״ת (טבלת בו״ם)','table',
     [ h('span',{class:'tag'}, counts.open+' פתוחים'), counts.late ? h('span',{class:'tag err'}, counts.late+' באיחור') : null,
       ctx.editable ? h('button',{class:'btn primary sm',onclick:()=>bomModal(netId)}, icon('plus',16),'משימה חדשה') : null ],
+    ctx.editable ? taskQuickBar({ net:netId, placeholder:'משימה חדשה לנע״ת — כותבים ולוחצים Enter' }) : null,
     h('div',{class:'toolbar'}, statusSel, whoSel, tagSel, q),
     h('div',{class:'rows'}, items.length ? [head, ...rows] : empty(all.length ? 'אין פריטים שתואמים לסינון' : 'עדיין אין משימות בטבלת הבו״ם','table')));
 }
 function bomModal(netId, b, opts){
   opts = opts || {};
-  const isNew = !b; b = b || {};
+  const isNew = !b; b = b || Object.assign({}, opts.prefill || {});
   const net = NET_BY_ID[netId];
   const title = inp(b.title, 'מה צריך לבצע?');
-  const due = inp(b.due || (opts.home ? '' : addDays(todayStr(),7)), '', {type:'date'});
+  const due = inp(b.due || '', '', {type:'date'});
+  const time = inp(b.time || '', '', {type:'time'}), timeEnd = inp(b.timeEnd || '', '', {type:'time'});
+  const loc = inp(b.location || '', 'מיקום (לא חובה)');
   const tags = tagPicker(b.tags || []);
   const netChoices = NETS.filter(n => isAdmin() || inNet(S.me.id, n.id) || n.id===netId);
-  const netSel = opts.home ? sel([{value:'general',label:'כללי / אישי'}, ...netChoices.map(n=>({value:n.id,label:'נע״ת '+n.name}))], netId) : null;
+  const netSel = sel([{value:'general',label:'כללי / אישי'}, ...netChoices.map(n=>({value:n.id,label:'נע״ת '+n.name}))], netId || 'general');
   const status = sel(STATUSES.map(s=>({value:s.id,label:s.label})), b.status||'todo');
   const notes = h('textarea',{class:'input', placeholder:'הערות / פירוט', value:b.notes||''});
   const comps = companies();
   const company = sel([{value:'',label:'גדודי / לא רלוונטי'}, ...comps.map(c=>({value:c,label:c}))], b.company||'');
-  const picker = peoplePicker(b.assignees || (opts.home && isNew ? [S.me.id] : []), { netId });
+  const picker = peoplePicker(b.assignees || (isNew ? [S.me.id] : []), { netId });
   if(netSel) netSel.addEventListener('change', () => picker.setNet(netSel.value));
   const save = h('button',{class:'btn primary'}, isNew ? 'הוספה' : 'שמירה');
-  const close = openModal({ title: opts.home ? (isNew?'משימה חדשה':'עריכת משימה') : (isNew?'משימת בו״ם חדשה':'עריכת משימת בו״ם') + (net ? ' · '+net.name : ''), wide:true,
-    body: h('div',{class:'form'}, field('משימה *', title),
-      field('תגיות', tags.el, 'סיווג המשימה — לחצו לבחירה, או הוסיפו תגית חדשה.'),
-      netSel ? field('שיוך', netSel) : null,
-      h('div',{class:'grid2'}, field('תג״ב (תאריך גמר ביצוע)', due), field('סטטוס ביצוע', status)),
-      comps.length && (!net || net.levels.includes('co')) ? field('פלוגה', company) : null,
-      field('אחראים', picker.el), field('הערות', notes)),
+  const details = h('details',{class:'more-details', open: !isNew || undefined},
+    h('summary',null, 'פרטים נוספים — שיוך לנע״ת, סטטוס, פלוגה, תגיות, מיקום, הערות'),
+    h('div',{class:'form',style:{marginTop:'10px'}},
+      h('div',{class:'grid2'}, field('שיוך', netSel, 'משימה של נע״ת מופיעה גם בטבלת הבו״ם שלו'), field('סטטוס ביצוע', status)),
+      comps.length ? field('פלוגה', company) : null,
+      field('תגיות', tags.el), field('מיקום', loc), field('הערות', notes)));
+  const cal = !isNew && bomCalUrl(b) ? h('a',{class:'btn ghost sm',href:bomCalUrl(b),target:'_blank',rel:'noopener',style:{alignSelf:'flex-start'}}, icon('cal',15),'הוספה ליומן Google שלי') : null;
+  const close = openModal({ title: isNew ? 'משימה חדשה' : 'עריכת משימה', wide:true,
+    body: h('div',{class:'form'}, field('מה צריך לעשות? *', title),
+      h('div',{class:'grid2'}, field('תג״ב', due, 'לא חובה'), field('שעה (לא חובה)', h('div',{style:{display:'flex',gap:'6px',alignItems:'center'}}, time, h('span',{class:'muted'},'–'), timeEnd))),
+      field('אחראים', picker.el, 'כל אחראי רואה את המשימה ב״המשימות שלי״ ומקבל התראה.'),
+      details, cal),
     footer:[ save, h('button',{class:'btn ghost',onclick:()=>close()},'ביטול') ] });
   save.addEventListener('click', async () => {
-    const data = { net: netSel ? netSel.value : netId, title:title.value.trim(), due:due.value, status:status.value, notes:notes.value.trim(), company:company.value, assignees:picker.get(), tags:tags.get(), updatedAt:Date.now(), updatedBy:S.me.id };
+    const data = { net: netSel.value, title:title.value.trim(), due:due.value, time: due.value ? time.value : '', timeEnd: due.value && time.value ? timeEnd.value : '', location:loc.value.trim(), status:status.value, notes:notes.value.trim(), company:company.value, assignees:picker.get(), tags:tags.get(), updatedAt:Date.now(), updatedBy:S.me.id };
     if(!data.title) return toast('נא למלא את שם המשימה','err');
     if(data.status==='done' && b.status!=='done'){ data.doneAt = Date.now(); data.doneBy = S.me.id; }
     rememberTags(data.tags);
     save.disabled = true;
+    const ref = isNew ? S.db.collection('bom').doc() : null;
     const ok = isNew
-      ? await act(S.db.collection('bom').add(Object.assign(data, { createdBy:S.me.id, createdAt:Date.now() })), opts.home ? 'המשימה נוספה' : 'נוסף לטבלת הבו״ם')
+      ? await act(ref.set(Object.assign(data, { createdBy:S.me.id, createdAt:Date.now() })), 'המשימה נוספה')
       : await act(S.db.doc('bom/'+b.id).set(Object.assign({}, stripId(b), data)), 'עודכן');
+    if(ok) notifyTaskAssigned(Object.assign({ id: isNew ? ref.id : b.id }, data), isNew ? [] : (b.assignees||[]));
     save.disabled = false;
     if(ok) close();
   });
@@ -1660,7 +1692,7 @@ function summaryModal(netId){
       let a = null; if(f) a = await uploadFile(f);
       await S.db.collection('files').add({ net:netId, kind:'summary', title:title.value.trim(), date:date.value, body:body.value.trim(), link:lk,
         assetId:a?a.id:'', url:a?a.url:'', fileName:f?f.name:'', size:a?a.sizeBytes:0, contentType:a?a.contentType:'', uploadedBy:S.me.id, at:Date.now() });
-      toast('סיכום הדיון נשמר'); close();
+      toast('סיכום הדיון נשמר'); notifyForum(netId, 'סיכום דיון חדש', title.value.trim()); close();
     } catch(e){ toast(errMsg(e),'err'); save.disabled=false; save.textContent='שמירה'; }
   });
 }
@@ -1768,7 +1800,7 @@ function linkModal(netId, box, folder){
     const u = safeLink(link.value.trim());
     if(!title.value.trim() || !u) return toast('נא למלא כותרת וקישור תקין','err');
     save.disabled = true;
-    if(await act(S.db.collection('files').add({ net:netId, box:box||'', folder:folder||'', kind:'file', title:title.value.trim(), link:u, assetId:'', url:'', fileName:'', size:0, contentType:'', uploadedBy:S.me.id, at:Date.now() }), 'הקישור נוסף')) close();
+    if(await act(S.db.collection('files').add({ net:netId, box:box||'', folder:folder||'', kind:'file', title:title.value.trim(), link:u, assetId:'', url:'', fileName:'', size:0, contentType:'', uploadedBy:S.me.id, at:Date.now() }), 'הקישור נוסף')){ notifyForum(netId, 'קובץ חדש', title.value.trim()); close(); }
     save.disabled = false;
   });
 }
@@ -2058,90 +2090,133 @@ function findConflicts(data, excludeId){
   }
   return out;
 }
+/* =====================================================================
+   משימות — מודל אחד לכל המשימות (אוסף bom)
+   משימה = כותרת + (לא חובה) אחראים, תג״ב, שעה, נע״ת, פלוגה, תגיות, מיקום, הערות.
+   net='general' → משימה כללית/אישית; net=<id> → משימה של נע״ת, שמופיעה גם בטבלת הבו״ם בעמוד שלו.
+   כל משימה מופיעה אצל האחראים עליה (״המשימות שלי״) ובעמוד ״משימות״.
+   משימות היומן הישנות (אוסף tasks) הועברו לכאן אוטומטית (migrateOldTasks).
+   ===================================================================== */
+const bomStart = b => b.due && b.time ? `${b.due}T${b.time}` : '';
+const bomEnd = b => b.due && b.time ? `${b.due}T${b.timeEnd || b.time}` : '';
+function bomCalUrl(b){
+  if(!b.due) return '';
+  if(b.time) return gcalUrl({ title:b.title, start:bomStart(b), end: b.timeEnd ? bomEnd(b) : (() => { const d = parseLocal(bomStart(b)); d.setHours(d.getHours()+1); return `${dstr(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; })(), desc:b.notes, location:b.location });
+  const nx = addDays(b.due, 1).replace(/-/g,'');
+  const p = new URLSearchParams({ action:'TEMPLATE', text:b.title||'', dates:`${b.due.replace(/-/g,'')}/${nx}`, details:b.notes||'', location:b.location||'', ctz:'Asia/Jerusalem' });
+  return 'https://calendar.google.com/calendar/render?' + p.toString();
+}
+// מי רואה משימה בעמוד ״משימות״ (״הכל״): כלליות, של נע״תים שאני בהם, שלי, שיצרתי. מנהל — הכול.
+const bomVisible = b => isAdmin() || b.net==='general' || !b.net || inNet(S.me.id, b.net) || isLead(S.me.id, b.net) || (b.assignees||[]).includes(S.me.id) || b.createdBy===S.me.id;
+const bomBucket = b => {
+  if(b.status==='done') return 'done';
+  if(!b.due) return 'nodate';
+  const d = daysUntil(b.due);
+  return d < 0 ? 'late' : d === 0 ? 'today' : d === 1 ? 'tomorrow' : d <= 7 ? 'week' : 'later';
+};
+const BUCKETS = [ ['late','באיחור'], ['today','היום'], ['tomorrow','מחר'], ['week','השבוע הקרוב'], ['later','בהמשך'], ['nodate','ללא תג״ב'], ['done','בוצעו'] ];
+function taskRow(b, opts){
+  opts = opts || {};
+  const me = S.me.id, done = b.status==='done', can = canEditBom(b);
+  const net = b.net && b.net!=='general' && NET_BY_ID[b.net];
+  const who = (b.assignees||[]);
+  const cal = bomCalUrl(b);
+  return h('div',{class:'mt-row task-row'+(done?' done':'')+(isOverdue(b)?' late':'')},
+    doneBox(done, !can, v => toggleBomDone(b, v)),
+    h('div',{class:'li-main', onclick:()=>{ if(can) bomModal(b.net || 'general', b); }},
+      h('div',{class:'li-title'}, b.title),
+      h('div',{class:'chips',style:{marginTop:'4px',alignItems:'center'}},
+        dueBadge(b),
+        b.time ? h('span',{class:'tag info'}, icon('clock',12), b.time + (b.timeEnd ? '–' + b.timeEnd : '')) : null,
+        net ? netTag(net) : null,
+        b.company ? h('span',{class:'tag'}, b.company) : null,
+        (b.tags||[]).map(tagEl),
+        (b.status==='stuck' || b.status==='progress') ? h('span',{class:'status-pill st-'+b.status,style:{fontSize:'12px',padding:'1px 9px'}}, STATUS_LABEL[b.status]) : null,
+        b.location ? h('span',{class:'xs muted'}, '📍 ' + b.location) : null,
+        who.length ? h('span',{class:'xs muted'}, who.includes(me) ? (who.length > 1 ? 'אני + ' + who.filter(x=>x!==me).map(nameOf).join(', ') : 'אני') : who.map(nameOf).join(', ')) : h('span',{class:'xs muted'}, 'לא שויך')),
+      b.notes && !opts.compact ? h('div',{class:'note'}, b.notes) : null),
+    cal && !done ? h('a',{class:'icon-btn',href:cal,target:'_blank',rel:'noopener',title:'הוספה ליומן Google שלי',onclick:e=>e.stopPropagation()}, icon('cal',16)) : null);
+}
+function taskGroups(items, opts){
+  opts = opts || {};
+  const by = {}; items.forEach(b => { const k = bomBucket(b); (by[k] = by[k] || []).push(b); });
+  Object.values(by).forEach(l => l.sort(byDue));
+  if(by.done) by.done.sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
+  const out = [];
+  BUCKETS.forEach(([k, label]) => { const l = by[k]; if(!l || !l.length) return;
+    const lim = opts.limit && k==='done' ? l.slice(0, opts.limit) : l;
+    out.push(h('div',{class:'sub-head'+(k==='late'?' late-head':'')}, label, h('span',{class:'count'+(k==='late'?' red':' gray')}, l.length)), lim.map(b => taskRow(b, opts))); });
+  return out;
+}
+// הוספה מהירה: כותרת + Enter. אפשר לבחור תג״ב ולמי, והשאר בחלון ״פרטים נוספים״
+function taskQuickBar(ctx){
+  ctx = ctx || {};
+  const st = UI.qb || (UI.qb = {});
+  const key = ctx.net || 'general';
+  const q = st[key] || (st[key] = { due:'', who:'me', net: key, text:'' });
+  const title = inp(q.text || '', ctx.placeholder || 'משימה חדשה — כותבים ולוחצים Enter', { class:'input grow', 'data-fid':'qb-'+key, oninput:e => { q.text = e.target.value; } });
+  const dueOpts = [['','ללא תג״ב'], [todayStr(),'היום'], [addDays(todayStr(),1),'מחר'], [addDays(todayStr(),7),'בעוד שבוע']];
+  const dateInp = h('input',{type:'date', class:'input qb-date', value: q.due && !dueOpts.some(o=>o[0]===q.due) ? q.due : '', title:'תאריך אחר', onchange:e => { q.due = e.target.value; render(); }});
+  const dueChips = h('div',{class:'qb-chips'}, dueOpts.map(([v, l]) => h('button',{type:'button', class:'tagchip'+(q.due===v?' on':''), style:{'--tc':'var(--brand)'}, onclick:()=>{ q.due = v; render(); }}, l)), dateInp);
+  const people = ctx.net && ctx.net!=='general' ? allMembers().filter(m => inNet(m.id, ctx.net) || isLead(m.id, ctx.net)) : allMembers().filter(m => (meM()||{}).company && m.company===(meM()||{}).company);
+  const whoSel = sel([{ value:'me', label:'אני' }, { value:'', label:'ללא שיוך' }, ...people.filter(m=>m.id!==S.me.id).map(m => ({ value:m.id, label:nameOf(m.id) + (m.position?' · '+m.position:'') }))], q.who, { class:'input qb-who', title:'למי המשימה?', onchange:e => { q.who = e.target.value; } });
+  const netSel = !ctx.net ? sel([{ value:'general', label:'כללי / אישי' }, ...NETS.filter(n => isAdmin() || inNet(S.me.id, n.id) || isLead(S.me.id, n.id)).map(n => ({ value:n.id, label:'נע״ת ' + n.name }))], q.net, { class:'input qb-who', title:'שיוך', onchange:e => { q.net = e.target.value; } }) : null;
+  const add = async () => {
+    const t = title.value.trim(); if(!t) return title.focus();
+    const data = { net: ctx.net || q.net || 'general', title:t, due:q.due || '', status:'todo', notes:'', company: ctx.company || '', assignees: q.who==='me' ? [S.me.id] : q.who ? [q.who] : [], tags:[], createdBy:S.me.id, createdAt:Date.now(), updatedAt:Date.now(), updatedBy:S.me.id };
+    title.disabled = true;
+    const ref = S.db.collection('bom').doc();
+    if(await act(ref.set(data), 'המשימה נוספה')){ notifyTaskAssigned(Object.assign({ id:ref.id }, data), []); title.value = ''; q.text = ''; }
+    title.disabled = false; title.focus();
+  };
+  title.addEventListener('keydown', e => { if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); add(); } });
+  const more = h('button',{type:'button', class:'btn ghost sm', title:'הוספה עם כל הפרטים', onclick:()=>bomModal(ctx.net || q.net || 'general', null, { prefill:{ title:title.value.trim(), due:q.due, assignees: q.who==='me' ? [S.me.id] : q.who ? [q.who] : [] } })}, 'פרטים נוספים…');
+  return h('div',{class:'qbar'},
+    h('div',{class:'qb-row'}, icon('plus',18), title, h('button',{type:'button',class:'btn primary sm',onclick:add}, 'הוספה')),
+    h('div',{class:'qb-row qb-opts'}, h('span',{class:'xs muted'},'תג״ב:'), dueChips, h('span',{class:'xs muted'},'למי:'), whoSel, netSel, more));
+}
 function tasksView(){
-  const f = UI.tasks, me = S.me.id, now = nowStr();
-  let list = S.tasks.slice();
-  if(f.scope==='mine') list = list.filter(t => (t.assignees||[]).includes(me) || t.createdBy===me);
-  if(f.net) list = list.filter(t => (t.net||'')===f.net);
-  if(f.when==='upcoming') list = list.filter(t => (t.end||t.start||'') >= now);
-  if(f.when==='past') list = list.filter(t => (t.end||t.start||'') < now);
-  list.sort((a,b) => f.when==='past' ? (b.start||'').localeCompare(a.start||'') : (a.start||'').localeCompare(b.start||''));
-  const groups = [];
-  list.forEach(t => { const d=(t.start||'').slice(0,10); const g=groups[groups.length-1]; if(g && g.d===d) g.items.push(t); else groups.push({d, items:[t]}); });
-  const today = todayStr();
+  const f = UI.tasks2 || (UI.tasks2 = { scope:'mine', status:'open', net:'', q:'' });
+  const me = S.me.id;
+  let list = S.bom.filter(bomVisible);
+  if(f.scope==='mine') list = list.filter(b => (b.assignees||[]).includes(me));
+  else if(f.scope==='created') list = list.filter(b => b.createdBy===me);
+  if(f.net) list = list.filter(b => (b.net||'general')===f.net);
+  if(f.status==='open') list = list.filter(b => b.status!=='done');
+  else if(f.status==='done') list = list.filter(b => b.status==='done');
+  if(f.q) list = list.filter(b => (b.title+' '+(b.notes||'')+' '+(b.tags||[]).join(' ')+' '+(b.assignees||[]).map(nameOf).join(' ')).includes(f.q));
   return h('div',null,
-    pageHead('משימות','יצירת משימות עם טווח שעות, שיוך מפקצים וחיבור ליומן.', h('button',{class:'btn primary',onclick:()=>taskModal()}, icon('plus',16),'משימה חדשה')),
-    h('div',{class:'card'}, h('div',{class:'toolbar',style:{borderBottom:0,borderRadius:'var(--radius)'}},
-      segmented([{id:'mine',label:'שלי'},{id:'all',label:'כל הסגל'}], f.scope, v=>{ f.scope=v; render(); }),
-      segmented([{id:'upcoming',label:'קרובות'},{id:'past',label:'עבר'},{id:'all',label:'הכל'}], f.when, v=>{ f.when=v; render(); }),
-      sel([{value:'',label:'כל הנע״תים'}, ...NETS.map(n=>({value:n.id,label:n.name}))], f.net, {onchange:e=>{ f.net=e.target.value; render(); }}))),
-    groups.length ? groups.map(g => h('div',null,
-      h('div',{class:'day-head'}, fmtDay(g.d), g.d===today ? h('span',{class:'tag accent'},'היום') : g.d===addDays(today,1) ? h('span',{class:'tag'},'מחר') : null),
-      g.items.map(taskCard))) : h('div',{class:'card'}, empty(f.scope==='mine' ? 'אין משימות משויכות אליך בתצוגה זו' : 'אין משימות בתצוגה זו','cal')));
+    pageHead('משימות','כל המשימות במקום אחד. משימה של נע״ת מופיעה גם בטבלת הבו״ם בעמוד הנע״ת, וכל משימה מופיעה אצל האחראים עליה.'),
+    h('div',{class:'card'}, taskQuickBar({})),
+    h('div',{class:'card'},
+      h('div',{class:'toolbar'},
+        segmented([{id:'mine',label:'משויכות אליי'},{id:'created',label:'שיצרתי'},{id:'all',label:'כל מה שאני רואה'}], f.scope, v=>{ f.scope=v; render(); }),
+        segmented([{id:'open',label:'פתוחות'},{id:'done',label:'בוצעו'},{id:'all',label:'הכל'}], f.status, v=>{ f.status=v; render(); }),
+        sel([{value:'',label:'כל השיוכים'},{value:'general',label:'כללי / אישי'}, ...NETS.map(n=>({value:n.id,label:'נע״ת '+n.name}))], f.net, {onchange:e=>{ f.net=e.target.value; render(); }}),
+        inp(f.q, 'חיפוש…', {class:'input grow','data-fid':'tasksq', oninput:e=>{ f.q=e.target.value; schedule(); }})),
+      h('div',{class:'card-body flush'}, list.length ? taskGroups(list) : empty(f.scope==='mine' ? 'אין משימות שמשויכות אליך בתצוגה הזו 👌' : 'אין משימות בתצוגה הזו','check'))),
+    h('div',{class:'xs muted',style:{padding:'4px 6px'}}, '״כל מה שאני רואה״ = משימות כלליות, משימות של הנע״תים שאתם משויכים אליהם, ומשימות שלכם.'));
 }
-function taskCard(t){
-  const mine = (t.assignees||[]).includes(S.me.id);
-  const canEdit = t.createdBy===S.me.id || isAdmin();
-  const net = t.net && NET_BY_ID[t.net];
-  const iDone = !!(t.doneBy && t.doneBy[S.me.id]);
-  return h('div',{class:'task'+(mine?' mine':'')+(mine&&iDone?' isdone':'')},
-    mine ? doneBox(iDone, false, v => act(S.db.doc('tasks/'+t.id).update({ doneBy:{ [S.me.id]: v } }))) : null,
-    h('div',{class:'task-time'}, timeRange(t)),
-    h('div',{class:'task-main'},
-      h('div',{class:'task-title'}, t.title, net ? netTag(net) : null, t.calSent ? h('span',{class:'tag ok'}, icon('check',12),'זימונים נשלחו') : null),
-      t.location ? h('div',{class:'small muted'}, '📍 ', t.location) : null,
-      t.desc ? h('div',{class:'task-desc'}, t.desc) : null,
-      h('div',{class:'chips'}, (t.assignees||[]).length ? t.assignees.map(id => personChip(id)) : h('span',{class:'muted small'},'לא שויכו מפקצים')),
-      h('div',{class:'task-actions'},
-        h('a',{class:'btn ghost sm',href:gcalUrl(t),target:'_blank',rel:'noopener'}, icon('cal',15),'הוספה ליומן שלי'),
-        canEdit && S.mcp && (t.assignees||[]).length ? h('button',{class:'btn ghost sm',onclick:()=>sendInvites(t)}, icon('send',15), t.calSent ? 'שליחת זימונים שוב' : 'שליחת זימונים למשויכים') : null,
-        h('span',{style:{flex:1}}),
-        h('span',{class:'xs muted'}, 'נוצר ע״י ', nameOf(t.createdBy)),
-        canEdit ? h('button',{class:'icon-btn',title:'עריכה',onclick:()=>taskModal(t)}, icon('edit',16)) : null,
-        canEdit ? h('button',{class:'icon-btn danger',title:'מחיקה',onclick:async()=>{ if(await confirmDialog('מחיקת משימה',`למחוק את "${t.title}"? זימונים שכבר נשלחו ביומן לא יימחקו.`,'מחיקה',true)) act(S.db.doc('tasks/'+t.id).delete(),'המשימה נמחקה'); }}, icon('trash',16)) : null)));
-}
-function taskModal(t){
-  const isNew = !t; t = t || {};
-  const tm = addDays(todayStr(),1);
-  const title = inp(t.title, 'לדוגמה: תרגיל פלוגתי / הכנת שטח');
-  const start = inp(t.start || tm+'T08:00', '', {type:'datetime-local'});
-  const end = inp(t.end || tm+'T10:00', '', {type:'datetime-local'});
-  const loc = inp(t.location, 'מיקום');
-  const net = sel([{value:'',label:'ללא / כללי'}, ...NETS.map(n=>({value:n.id,label:n.name}))], t.net||'');
-  const desc = h('textarea',{class:'input', placeholder:'פירוט, ציוד נדרש, הנחיות…', value:t.desc||''});
-  const picker = peoplePicker(t.assignees || [], { netId:t.net||'' });
-  net.addEventListener('change', () => picker.setNet(net.value));
-  start.addEventListener('change', () => { if(end.value <= start.value){ const d=parseLocal(start.value); d.setHours(d.getHours()+2); end.value = `${dstr(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; } });
-  const warn = h('div',{class:'warn-box', hidden:true});
-  let confirmed = false;
-  const save = h('button',{class:'btn primary'}, isNew ? 'יצירת משימה' : 'שמירה');
-  const close = openModal({ title: isNew ? 'משימה חדשה' : 'עריכת משימה', wide:true,
-    body: h('div',{class:'form'}, field('שם המשימה *', title),
-      h('div',{class:'grid2'}, field('התחלה *', start), field('סיום *', end)),
-      h('div',{class:'grid2'}, field('מיקום', loc), field('נע״ת קשור', net)),
-      field('שיוך מפקצים', picker.el), field('פירוט', desc), warn),
-    footer:[ save, h('button',{class:'btn ghost',onclick:()=>close()},'ביטול') ] });
-  save.addEventListener('click', async () => {
-    const data = { title:title.value.trim(), start:start.value, end:end.value, location:loc.value.trim(), net:net.value, desc:desc.value.trim(), assignees:picker.get() };
-    if(!data.title) return toast('נא למלא שם משימה','err');
-    if(!data.start || !data.end) return toast('נא למלא שעת התחלה וסיום','err');
-    if(data.end <= data.start) return toast('שעת הסיום חייבת להיות אחרי ההתחלה','err');
-    if(!confirmed){
-      const c = findConflicts(data, t.id);
-      if(c.length){
-        warn.hidden = false;
-        warn.replaceChildren(h('b',null,'שימו לב — חפיפה עם משימות קיימות:'), h('ul',null, c.map(x => h('li',null, `${nameOf(x.uid)}: ${x.task.title} (${fmtDate(x.task.start.slice(0,10))} ${timeRange(x.task)})`))));
-        confirmed = true; save.textContent = 'שמירה בכל זאת'; return;
-      }
+// העברה חד-פעמית של משימות היומן הישנות (אוסף tasks) למודל האחד. מזהה קבוע (t_<id>) — הרצה חוזרת לא יוצרת כפילויות.
+let tasksMigrating = false;
+async function migrateOldTasks(){
+  if(tasksMigrating || !isAdmin() || UI.arc) return;
+  const old = (S.tasks || []).filter(t => !t.merged && t.title);
+  if(!old.length) return;
+  tasksMigrating = true;
+  try {
+    for(const t of old){
+      const allDone = (t.assignees||[]).length && (t.assignees||[]).every(id => t.doneBy && t.doneBy[id]);
+      await S.db.doc('bom/t_' + t.id).set({ net: t.net || 'general', title:t.title, due:(t.start||'').slice(0,10), time:(t.start||'').slice(11,16), timeEnd: (t.end||'').slice(0,10)===(t.start||'').slice(0,10) ? (t.end||'').slice(11,16) : '',
+        location:t.location||'', notes:t.desc||'', company:'', assignees:t.assignees||[], tags:[], status: allDone ? 'done' : 'todo', doneAt: allDone ? (t.updatedAt||t.createdAt||Date.now()) : null,
+        createdBy:t.createdBy||'', createdAt:t.createdAt||Date.now(), updatedAt:Date.now(), updatedBy:S.me.id, fromTask:t.id });
+      await S.db.doc('tasks/' + t.id).update({ merged:true });
     }
-    save.disabled = true;
-    const ok = isNew
-      ? await act(S.db.collection('tasks').add(Object.assign(data, { createdBy:S.me.id, createdAt:Date.now(), calSent:false })), 'המשימה נוצרה')
-      : await act(S.db.doc('tasks/'+t.id).set(Object.assign(stripId(t), data, { updatedAt:Date.now() })), 'המשימה עודכנה');
-    save.disabled = false;
-    if(ok) close();
-  });
+    toast(`${old.length} משימות מהיומן הישן הועברו לרשימת המשימות האחת`);
+  } catch(e){ console.warn('migrate tasks', e); }
+  tasksMigrating = false;
 }
+
 async function sendInvites(t){
   const ids = t.assignees || [];
   const withMail = ids.filter(id => S.members[id] && S.members[id].email);
@@ -2376,6 +2451,33 @@ function companiesModal(){
 }
 
 /* ---------- mentoring (מעקב חניכה) ---------- */
+function canEditMentorCols(){
+  if(UI.arc) return false;
+  const m = meM() || {};
+  return isAdmin() || ['מג״ד','סמג״ד','מ״פ'].includes(m.position) || isLead(S.me.id, 'hadracha') || netLevel(S.me.id, 'hadracha') === 'bn';
+}
+function mentorColsModal(){
+  const list = ((S.config && S.config.mentorCols) || []).map(x => Object.assign({}, x));
+  const LAST = MENTOR_BASE[MENTOR_BASE.length-1].id;
+  const afterOpts = self => [{ value:'__start', label:'בהתחלה' }, ...MENTOR_BASE.filter(e => !EXP_GROUP_OF[e.id] || EXP_GROUP_OF[e.id].events[0].id === e.id)
+    .map(e => EXP_GROUP_OF[e.id] ? { value:e.id, label:'אחרי ' + EXP_GROUP_OF[e.id].label } : { value:e.id, label:'אחרי ' + e.label }),
+    ...list.filter(x => x.label && x.id !== self).map(x => ({ value:x.id, label:'אחרי ' + x.label }))];
+  const body = h('div',{class:'form'});
+  const draw = () => body.replaceChildren(h('div',{class:'form'},
+    h('div',{class:'small muted'}, 'העמודות שתוסיפו יופיעו לכל המפק״צים בטבלת החניכה, ייכללו בבקרה ובאחוזי ההשלמה, ואפשר לסמן בהן ״בוצע״ בדיוק כמו בשאר העמודות. העמודות הקבועות לא משתנות.'),
+    list.length ? list.map((x, i) => h('div',{style:{display:'flex',gap:'8px',alignItems:'center',flexWrap:'wrap'}},
+      h('div',{style:{flex:'1 1 180px'}}, inp(x.label, 'שם העמודה, לדוגמה: שיחת סיכום', { oninput:e => { x.label = e.target.value; } })),
+      sel(afterOpts(x.id), x.after || LAST, { style:{width:'auto'}, onchange:e => { x.after = e.target.value; } }),
+      h('button',{class:'icon-btn danger',type:'button',title:'מחיקת העמודה',onclick:()=>{ list.splice(i, 1); draw(); }}, icon('trash',15)))) : h('div',{class:'muted small'}, 'עדיין לא נוספו עמודות.'),
+    h('button',{class:'btn ghost sm',type:'button',onclick:()=>{ list.push({ id:'u_' + uid36(), label:'', after: LAST }); draw(); setTimeout(() => { const ins = body.querySelectorAll('input'); if(ins.length) ins[ins.length-1].focus(); }, 30); }}, icon('plus',14), 'עמודה חדשה')));
+  draw();
+  const save = h('button',{class:'btn primary'}, 'שמירה');
+  const close = openModal({ title:'עמודות בטבלת החניכה', body, footer:[save, h('button',{class:'btn ghost',onclick:()=>close()},'ביטול')] });
+  save.addEventListener('click', async () => {
+    const clean = list.map(x => ({ id:x.id, label:String(x.label||'').trim(), after:x.after || LAST })).filter(x => x.label);
+    if(await act(S.db.doc('app/config').set(Object.assign({}, S.config, { mentorCols:clean, updatedAt:Date.now() })), 'העמודות נשמרו')) close();
+  });
+}
 function canEditCadets(mentorId){
   if(!mentorId || UI.arc) return false;
   if(mentorId===S.me.id || isAdmin()) return true;
@@ -2443,6 +2545,7 @@ function mentorTable(){
         cadets.length ? h('span',{class:'tag ok'}, `${t.pct}% בוצע`) : null,
         (() => { const n = cadets.reduce((a,c) => a + EXP_GROUPS.reduce((b,g) => b + (delayOf(c,'plan'+g.n)?1:0) + (delayOf(c,'fb'+g.n)?1:0), 0), 0); return n ? h('span',{class:'tag err',title:'יותר מיום בין הורדת התנסות לאישור תוכניות, או יותר מ-4 ימים בין אישור תוכניות למשוב'}, `${n} חריגות מזמנים`) : null; })(),
         h('span',{class:'tag'}, `${cadets.length} צוערים`),
+        canEditMentorCols() ? h('button',{class:'btn ghost sm',onclick:mentorColsModal}, icon('table',15),'עריכת עמודות') : null,
         editable ? h('button',{class:'btn primary sm',onclick:()=>cadetModal(null)}, icon('plus',15),'הוספת צוערים') : null)),
     h('div',{class:'toolbar',style:{fontSize:'13px'}},
       h('div',{class:'legend'}, h('span',null, h('i',{style:{background:'#d5eedd'}}), 'בוצע'), h('span',null, h('i',{style:{background:'var(--accent-soft)'}}), 'מתוכנן'), h('span',null, h('i',{style:{background:'#fff',border:'1px solid var(--line)'}}), 'טרם בוצע'), h('span',null, h('i',{style:{background:'#e9e6dd'}}), 'לא רלוונטי'), h('span',null, h('i',{style:{background:'var(--info)',borderRadius:'50%',width:'7px',height:'7px'}}), 'יש הערה'),
@@ -2476,14 +2579,30 @@ function expModal(c, g, editable){
   drawPick();
   const text = inp(x.text || '', 'לדוגמה: מ״כ בשבוע שטח / ניווט לילה');
   text.disabled = !editable;
+  // קישור לתקפ״ץ: השיבוץ המקושר להתנסות הזו (אם יש), או שיבוץ חדש בשבוע שנבחר
+  const lk = ((c.exps||{})[g.n]||{}).tkf, slot0 = lk && ((c.tkf||{}).slots||{})[lk], slot = slot0 ? Object.assign({ id:lk }, slot0) : null;
+  const wkSel = sel([{ value:'', label: slot ? 'בלי שינוי' : 'לא לשבץ בתקפ״ץ' }, ...TKF_WEEKS.map(w => ({ value:String(w.n), label:`שבוע ${w.n} · ${w.name}` }))], slot ? String(slot.week) : '', { style:{width:'auto'} });
   const save = h('button',{class:'btn primary'},'שמירה');
   const close = openModal({ title:`${c.name} · ${g.label}`,
     body:h('div',{class:'form'}, field('סוג ההתנסות', pick, editable ? 'לחיצה נוספת מבטלת את הבחירה' : null), field('מה ההתנסות?', text),
+      editable ? field('שבוע בתקפ״ץ', wkSel, slot ? `משובץ בתקפ״ץ ב${rangeLabel(slot.week, slot.end)} — שינוי כאן מעדכן גם שם.` : 'בחירת שבוע תשבץ את ההתנסות גם בתקפ״ץ.') : null,
       h('div',{class:'xs muted'}, 'ההתנסות כוללת: ' + g.events.map(e => (MENTOR_EVENTS.find(m=>m.id===e.id)||{}).label).join(' · '))),
     footer: editable ? [save, h('button',{class:'btn ghost',onclick:()=>close()},'ביטול')] : [h('button',{class:'btn ghost',onclick:()=>close()},'סגירה')] });
   save.addEventListener('click', async () => {
     save.disabled = true;
-    if(await act(S.db.doc('cadets/'+c.id).update({ exps:{ [g.n]: { text:text.value.trim(), type, by:S.me.id, at:Date.now() } } }))) close();
+    const tv = text.value.trim(), now = Date.now();
+    const upd = { exps:{ [g.n]: { text:tv, type, by:S.me.id, at:now } } };
+    if(slot){
+      if(!tv && !type){ upd.tkf = { slots:{ [slot.id]: null } }; upd.exps[g.n].tkf = ''; }
+      else { const ns = Object.assign(stripId(slot), { text:tv || slot.text, type: type || slot.type, by:S.me.id, at:now });
+        if(wkSel.value && +wkSel.value !== slot.week){ const len = (slot.end || slot.week) - slot.week; ns.week = +wkSel.value; ns.end = Math.min(TKF_WEEKS[TKF_WEEKS.length-1].n, ns.week + len); }
+        upd.tkf = { slots:{ [slot.id]: ns } }; }
+    } else if(wkSel.value && (tv || type)){
+      const sid = uid36();
+      upd.tkf = { slots:{ [sid]: { item:'', text: tv || g.label, type: type || 'teach', week:+wkSel.value, end:+wkSel.value, n:g.n, done:false, by:S.me.id, at:now } } };
+      upd.exps[g.n].tkf = sid; if(!type) upd.exps[g.n].type = 'teach';
+    }
+    if(await act(S.db.doc('cadets/'+c.id).update(upd), upd.tkf ? 'נשמר — עודכן גם בתקפ״ץ' : 'נשמר')) close();
     save.disabled = false;
   });
 }
@@ -2732,8 +2851,11 @@ async function tkfPlace(c, o){
     if(o.week < a || o.week > b){ toast(`"${itemLabel(it)}" אפשרית רק ב${rangeLabel(a,b)}`,'err'); return false; }
     week = a; end = b;
   }
-  const now = Date.now(), sid = uid36(), n = freeMentorSlot(c);
+  const now = Date.now(), sid = uid36();
   const text = it ? itemLabel(it) : o.text, type = it ? it.type : o.type;
+  const usedN = new Set(tkfSlots(c).map(x => x.n).filter(Boolean));
+  const sameN = [1,2,3].find(k => !usedN.has(k) && !((c.exps||{})[k]||{}).tkf && normQ(expOf(c, k).text) && normQ(expOf(c, k).text) === normQ(text));
+  const n = sameN || freeMentorSlot(c);
   const upd = { tkf:{ slots:{ [sid]: { item: it ? it.id : '', text, type, week, end, n, done:false, by:S.me.id, at:now } } } };
   if(n) upd.exps = { [n]: { text, type, tkf:sid, by:S.me.id, at:now } };
   return act(S.db.doc('cadets/'+c.id).update(upd), n ? `שובץ ל${c.name} · נרשם כהתנסות ${n} בטבלת החניכה` : `שובץ ל${c.name} (3 ההתנסויות בטבלת החניכה כבר מלאות — נשמר בתקפ״ץ)`);
@@ -3819,8 +3941,8 @@ function derivMySummary(){
 function derivHomeCard(){
   const d = derivMySummary(); if(!d || !d.total) return null;
   return h('a',{class:'drv-home', href:'#deriv', title:'מעבר לנגזרות ההדרכה'},
-    h('div',{class:'drv-home-top'}, icon('check',16), h('b',null,'הנגזרות שלי'), h('span',{class:'xs'}, `שבוע ${d.w.n}`), h('span',{style:{flex:1}}), h('span',{class:'drv-home-go'}, 'לנגזרות ←')),
-    h('div',{class:'co-prog'}, h('i',{style:{width:d.pct+'%'}})),
+    h('div',{class:'drv-home-top'}, icon('check',22), h('b',null,'נגזרות הדרכה — הסטטוס שלי'), h('span',{class:'xs'}, `שבוע ${d.w.n}${d.w.name ? ' · ' + d.w.name : ''}`), h('span',{style:{flex:1}}), h('span',{class:'drv-home-go'}, 'לנגזרות ←')),
+    h('div',{class:'progress'}, h('i',{style:{width:d.pct+'%'}})),
     h('div',{class:'drv-home-st'},
       h('span',null, h('b',null, `${d.done}/${d.total}`), ' בוצעו השבוע'),
       d.today ? h('span',{class:'drv-pill'}, `${d.today} להיום`) : null,
@@ -4642,7 +4764,9 @@ function invTransferModal(defCo){
     const id = 'R' + Date.now() + Math.floor(Math.random() * 1000);
     save.disabled = true;
     if(await act(S.db.doc('invReq/' + id).set({ at: Date.now(), from, to, item: r.item, qty: q, createdBy: st.me, note: st.note.trim().slice(0, 200), status: 'pending', by: S.me.id }), 'הבקשה נשלחה')){
-      invLog('בקשת העברה', st.me, r.item, `${q} מפלוגה ${from} לפלוגה ${to}`); close();
+      invLog('בקשת העברה', st.me, r.item, `${q} מפלוגה ${from} לפלוגה ${to}`);
+      { const appr = st.me === from ? to : from; enqueueNotif('inv', Object.keys(S.members).filter(id => { const m = S.members[id]; const lvl = netLevel(id, 'logistics'); return lvl === 'co' && invCoKey(m.company) === invCoKey(appr); }), `בקשת העברת ציוד לפלוגה ${appr}`, `${q} × ${r.item} · מפלוגה ${from} לפלוגה ${to}`, 'net-logistics'); }
+      close();
     } else save.disabled = false;
   });
 }

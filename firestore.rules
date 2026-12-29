@@ -24,7 +24,7 @@ service cloud.firestore {
     }
     // כרטיסי אנשי סגל: כל איש סגל יכול להוסיף ולעדכן, רק מנהל מוחק
     match /members/{id} {
-      allow get: if signedIn() && id == appId();
+      allow get: if (signedIn() && id == appId()) || isMember();
       allow list, create, update: if isMember();
       allow delete: if isAdmin();
     }
@@ -37,9 +37,22 @@ service cloud.firestore {
     match /app/config {
       allow get: if signedIn();
     }
+    // מכשירים שנרשמו להתראות: כל אחד רושם ומוחק רק את המכשירים של עצמו
+    match /push/{token} {
+      allow create, update: if isMember() && request.resource.data.member == appId();
+      allow get, delete: if isMember() && resource.data.member == appId();
+    }
+    // יומן התראות שנשלחו — נכתב רק ע״י השרת (GitHub Actions)
+    match /notifLog/{id} {
+      allow read: if isMember();
+    }
+    // תור התראות על עדכונים: אנשי סגל רק מוסיפים; השרת קורא, שולח ומוחק
+    match /notifQueue/{id} {
+      allow create: if isMember() && request.resource.data.by == appId() && request.resource.data.to is list && request.resource.data.to.size() <= 300;
+    }
     // כל שאר הנתונים — אנשי סגל בלבד
     match /{coll}/{rest=**} {
-      allow read, write: if isMember() && !(coll in ['members', 'requests', 'emails']);
+      allow read, write: if isMember() && !(coll in ['members', 'requests', 'emails', 'push', 'notifLog', 'notifQueue']);
     }
   }
 }
